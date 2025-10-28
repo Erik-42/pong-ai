@@ -1,0 +1,60 @@
+.stats {
+  padding: 2rem;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 8px;
+  margin: 2rem;
+}
+
+.stats--loading {
+  text-align: center;
+  color: #fff;
+}
+
+.stats__title {
+  font-size: 1.5rem;
+  margin-bottom: 1.5rem;
+  text-align: center;
+  color: #fff;
+}
+
+.stats__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+}
+
+.stats__item {
+  background-color: rgba(255, 255, 255, 0.1);
+  padding: 1rem;
+  border-radius: 4px;
+  text-align: center;
+}
+
+.stats__name {
+  font-size: 1.2rem;
+  margin-bottom: 0.5rem;
+  color: #fff;
+  text-transform: capitalize;
+}
+
+.stats__data {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  color: #ccc;
+  font-size: 0.9rem;
+}
+
+.stats__victories {
+  color: #4caf50;
+}
+
+.stats__defeats {
+  color: #f44336;
+}
+
+.stats__ratio {
+  color: #ffc107;
+  font-weight: bold;
+}
+
