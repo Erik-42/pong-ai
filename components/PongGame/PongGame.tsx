@@ -9,6 +9,7 @@ interface PongGameProps {
   player1AI?: string
   player2AI?: string
   onGameEnd: () => void
+  onMatchFinished?: (result: { player1: number; player2: number }) => void
 }
 
 export default function PongGame({
@@ -16,15 +17,22 @@ export default function PongGame({
   player1AI = 'player',
   player2AI = 'ai',
   onGameEnd,
+  onMatchFinished,
 }: PongGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [score, setScore] = useState({ player1: 0, player2: 0 })
   const [isPaused, setIsPaused] = useState(false)
+  const scoreRef = useRef({ player1: 0, player2: 0 })
   const gameStateRef = useRef<any>(null)
   const keysRef = useRef({ w: false, s: false, up: false, down: false })
   const aiController = useRef(new AIController())
+  const hasFinishedRef = useRef(false)
 
   useEffect(() => {
+    scoreRef.current = { player1: 0, player2: 0 }
+    setScore({ player1: 0, player2: 0 })
+    hasFinishedRef.current = false
+
     const canvas = canvasRef.current
     if (!canvas) return
 
@@ -116,11 +124,27 @@ export default function PongGame({
 
       // But
       if (gameState.ball.x < 0) {
-        setScore((prev) => ({ ...prev, player2: prev.player2 + 1 }))
+        setScore((prev) => {
+          const next = { ...prev, player2: prev.player2 + 1 }
+          if (!hasFinishedRef.current && next.player2 >= 7) {
+            hasFinishedRef.current = true
+            onMatchFinished?.(next)
+          }
+          scoreRef.current = next
+          return next
+        })
         resetBall()
       }
       if (gameState.ball.x > canvas.width) {
-        setScore((prev) => ({ ...prev, player1: prev.player1 + 1 }))
+        setScore((prev) => {
+          const next = { ...prev, player1: prev.player1 + 1 }
+          if (!hasFinishedRef.current && next.player1 >= 7) {
+            hasFinishedRef.current = true
+            onMatchFinished?.(next)
+          }
+          scoreRef.current = next
+          return next
+        })
         resetBall()
       }
     }
@@ -209,7 +233,7 @@ export default function PongGame({
       ctx.font = '48px monospace'
       ctx.textAlign = 'center'
       ctx.fillText(
-        `${score.player1}     ${score.player2}`,
+        `${scoreRef.current.player1}     ${scoreRef.current.player2}`,
         canvas.width / 2,
         50
       )
@@ -276,7 +300,7 @@ export default function PongGame({
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
     }
-  }, [mode, player1AI, player2AI, isPaused])
+  }, [mode, player1AI, player2AI, isPaused, onMatchFinished])
 
   return (
     <div className="pong-game">

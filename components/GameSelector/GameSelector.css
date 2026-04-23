@@ -17,6 +17,15 @@
   text-shadow: 0 0 10px #fff;
 }
 
+.game-selector__auth {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.8rem;
+  margin-bottom: 1.2rem;
+  color: #fff;
+}
+
 .game-selector__menu {
   display: flex;
   flex-direction: column;
@@ -25,6 +34,10 @@
 }
 
 .game-selector__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-decoration: none;
   padding: 1rem 2rem;
   font-size: 1.2rem;
   background-color: #fff;
@@ -65,5 +78,17 @@
   color: #000;
   border: none;
   cursor: pointer;
+}
+
+.game-selector__panel {
+  border: 1px solid #fff;
+  color: #fff;
+  text-align: left;
+  padding: 12px;
+  margin-bottom: 1rem;
+}
+
+.game-selector__subtitle {
+  margin-bottom: 0.8rem;
 }
 

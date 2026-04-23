@@ -1,4 +1,6 @@
 import { NextResponse } from 'next/server'
+import { AiType } from '@prisma/client'
+import { prisma } from '@/lib/server/prisma'
 
 interface AIStats {
   random: { wins: number; losses: number }
@@ -7,8 +9,7 @@ interface AIStats {
   perfect: { wins: number; losses: number }
 }
 
-// Stockage temporaire
-let stats: AIStats = {
+const defaultStats: AIStats = {
   random: { wins: 0, losses: 0 },
   chaser: { wins: 0, losses: 0 },
   predictive: { wins: 0, losses: 0 },
@@ -16,6 +17,36 @@ let stats: AIStats = {
 }
 
 export async function GET() {
+  const games = await prisma.game.findMany({
+    where: { status: 'FINISHED' },
+    select: {
+      winnerAi: true,
+      participants: {
+        select: { aiType: true },
+      },
+    },
+  })
+
+  const stats: AIStats = JSON.parse(JSON.stringify(defaultStats))
+
+  const toKey = (aiType: AiType | null) => {
+    if (!aiType) return null
+    return aiType.toLowerCase() as keyof AIStats
+  }
+
+  for (const game of games) {
+    const winnerKey = toKey(game.winnerAi)
+    if (winnerKey) {
+      stats[winnerKey].wins += 1
+    }
+    for (const participant of game.participants) {
+      const key = toKey(participant.aiType)
+      if (key && key !== winnerKey) {
+        stats[key].losses += 1
+      }
+    }
+  }
+
   return NextResponse.json({ stats })
 }
 
@@ -24,14 +55,15 @@ export async function POST(request: Request) {
     const body = await request.json()
     const { winner, loser } = body
 
-    if (stats[winner as keyof AIStats]) {
-      stats[winner as keyof AIStats].wins++
-    }
-    if (stats[loser as keyof AIStats]) {
-      stats[loser as keyof AIStats].losses++
-    }
-
-    return NextResponse.json({ stats })
+    return NextResponse.json(
+      {
+        message:
+          'Les statistiques IA sont calculées automatiquement depuis les matchs terminés.',
+        winner,
+        loser,
+      },
+      { status: 200 }
+    )
   } catch (error) {
     return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
   }
