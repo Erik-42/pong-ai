@@ -7,7 +7,7 @@
   <h1>Pong-AI</h1>
   <h4>Version 1.0.0</h4>
   <a href="https://github.com/Erik-42">
-    <img src="assets/img/hero-banner-pong-ai.png" alt="Pong-AI" width="200">
+    <img src="assets/img/hero-banner-pong-ai.png" alt="Pong-AI" width="400">
   </a>
 </div>
 
