@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/server/prisma'
 
+export const dynamic = 'force-dynamic'
+
 const registerSchema = z.object({
   username: z.string().trim().min(3).max(20),
   email: z.string().email(),

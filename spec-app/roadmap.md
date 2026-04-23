@@ -1,113 +1,119 @@
-# Roadmap - Pong AI (Next.js + Vercel)
+# Roadmap - Pong AI (Next.js + TypeScript)
 
 ## Objectif produit
 Livrer un Pong web multijoueur temps réel, avec comptes utilisateurs, classement, historique des matchs, modes IA complets, et rendu visuel fidèle au Pong original.
 
+**Référence d’architecture** : déploiement **production** sur serveur dédié (Node long-running, même processus ou services co-localisés), domaine cible `https://pong-ai.basillecorp.dev`.  
+**Vercel** : uniquement **environnement de test / démo optionnel**, sans piloter les choix techniques.
+
 ## Contraintes techniques
-- Frontend + backend: `Next.js` + `TypeScript`
-- Temps réel managé: `Pusher`
-- Base de données: PostgreSQL managé + `Prisma`
-- Authentification: `Auth.js/NextAuth` (credentials)
-- Déploiement: Vercel gratuit pour validation + cible serveur dédié pour production
-- Convention UI: BEM + composants réutilisables + CSS local au composant
+- [x] Frontend + backend: `Next.js` + `TypeScript`
+- [x] Temps réel: `Pusher` (bibliothèques + helpers présents ; **pas encore câblé au gameplay**) — en prod, **WebSocket maison** ou Pusher restent possibles selon l’implémentation finale
+- [x] Base de données: PostgreSQL + `Prisma` (schéma + client ; **migrations / instance à fournir**)
+- [x] Authentification: `Auth.js/NextAuth` (credentials)
+- [x] Cible production: serveur dédié (Node), `npm run build && npm run start` (ou équivalent PM2/Docker)
+- [x] Convention UI: BEM + composants réutilisables + CSS local au composant (sur les écrans / composants actuels)
 
 ## Stratégie d'environnement
-- `Environnement test`: Vercel pour valider rapidement l'idée et les flux.
-- `Environnement production`: serveur dédié (Node) avec la même base applicative.
-- `Domaine production cible`: `https://pong-ai.basillecorp.dev`
-- Le développement doit rester **platform-agnostic** pour limiter les migrations.
+- [x] `Production` (objectif): serveur dédié, processus stable, état de match **cohérent** (mémoire partagée ou Redis si plusieurs workers).
+- [ ] `Production`: runbook détaillé (build, variables, HTTPS, PostgreSQL, sauvegardes, `pong-ai.basillecorp.dev`).
+- [x] `Domaine production cible`: `https://pong-ai.basillecorp.dev`
+- [ ] `Test optionnel`: Vercel ou preview — **hors périmètre de conception** ; sert seulement à une démo rapide si besoin.
+- [x] Code et config restent **portables** (pas de dépendance obligatoire à un hébergeur précis).
 
 ## Milestone 1 - Fondations data + auth (priorité haute)
 ### Livrables
-- Schéma Prisma stable (`User`, `Game`, `GameParticipant`, `LeaderboardEntry`, enums).
-- Endpoints d'auth: inscription, connexion, session.
-- Hash mot de passe (`bcrypt`) + validation payloads (`zod`).
-- Protection des routes API nécessitant un utilisateur connecté.
+- [x] Schéma Prisma stable (`User`, `Game`, `GameParticipant`, `LeaderboardEntry`, enums).
+- [x] Endpoints d'auth: inscription (`/api/auth/register`), connexion / session (`NextAuth`).
+- [x] Hash mot de passe (`bcrypt`) + validation payloads (`zod`).
+- [ ] Protection **exhaustive** des routes API sensibles (inventaire + règles métier pour `games`, etc.).
 
 ### Définition de terminé
-- Un utilisateur peut créer un compte et se connecter.
-- Les sessions sont valides et persistées.
-- Les routes privées refusent les accès non authentifiés.
+- [x] Un utilisateur peut créer un compte et se connecter (UI + API).
+- [x] Les sessions sont valides et persistées (JWT + `SessionProvider`).
+- [x] Les routes privées refusent les accès non authentifiés (ex. `/api/results`).
 
 ## Milestone 2 - Moteur de jeu serveur autoritaire (priorité haute)
 ### Livrables
-- Moteur backend: boucle de tick, collisions, score, fin de partie.
-- Registre IA modulaires: `random`, `chaser`, `predictive`, `perfect`.
-- Gestion des états de match: `waiting`, `playing`, `finished`.
-- API de contrôle: créer partie, rejoindre, envoyer input, récupérer état.
+- [x] Moteur backend: boucle de tick, collisions, score, fin de partie (`lib/server/game-engine`).
+- [x] Registre IA modulaires: `random`, `chaser`, `predictive`, `perfect` (côté serveur).
+- [x] Gestion des états de match: `waiting`, `playing`, `finished` (store + types).
+- [x] API de contrôle: créer partie, rejoindre, envoyer input, tick, fin (`PUT /api/games/[id]`).
 
 ### Définition de terminé
-- Le serveur décide de l'état du jeu (anti-triche).
-- Les modes IA produisent des comportements distincts.
+- [ ] Le serveur est la **seule** source de vérité pendant une partie en ligne (aujourd’hui le canvas joue encore en local).
+- [x] Les modes IA côté **client** (`AIController`) produisent des comportements distincts.
 
 ## Milestone 3 - Temps réel et synchronisation (priorité haute)
 ### Livrables
-- Intégration Pusher (channels par partie).
-- Broadcast d'état et d'événements match.
-- Gestion client des inputs clavier et des updates réseau.
-- Fallback lisible si les variables d'environnement temps réel manquent.
+- [x] Intégration Pusher (serveur + client) — **code présent**.
+- [ ] Abonnement client aux channels par partie + **rendu du jeu** à partir des mises à jour réseau.
+- [ ] Gestion client des inputs clavier **envoyés au serveur** + application des états reçus.
+- [ ] Fallback lisible et testé si les variables d'environnement temps réel manquent.
 
 ### Définition de terminé
-- Deux clients voient le même match en quasi temps réel.
-- Les actions joueur sont visibles côté adversaire.
+- [ ] Deux clients voient le même match en quasi temps réel.
+- [ ] Les actions joueur sont visibles côté adversaire.
 
 ## Milestone 4 - Frontend jeu et UX rétro (priorité haute)
 ### Livrables
-- Refonte en composants indépendants et réutilisables.
-- Respect strict BEM et CSS local par dossier de composant.
-- Menu principal, lobby, écran de match, écran résultat.
-- Rendu canvas rétro: fond noir, éléments blancs, style Pong classique.
+- [x] Composants principaux: menu (`GameSelector`), jeu (`PongGame`), stats (`Stats`).
+- [x] BEM + CSS local sur ces composants (+ pages auth dans `globals.css`).
+- [ ] Refonte complète: lobby dédié, écran match, **écran résultat** (au-delà de panneaux dans le menu).
+- [x] Rendu canvas rétro: fond noir, éléments blancs, style Pong classique.
 
 ### Définition de terminé
-- L'expérience visuelle est cohérente avec Pong original.
-- Navigation complète sans rupture UX.
+- [x] L'expérience visuelle du canvas est cohérente avec Pong original.
+- [ ] Navigation complète sans rupture UX (flux post-match, retours, états chargement/erreur partout).
 
 ## Milestone 5 - Modes de jeu complets (priorité haute)
 ### Livrables
-- `player-vs-player` (2 humains)
-- `player-vs-ai` (humain contre IA sélectionnée)
-- `ai-vs-ai` (choix IA gauche et IA droite)
-- `ai-auto` (application contre elle-même, mode démo)
+- [ ] `player-vs-player` (**2 humains en ligne**, 2 navigateurs synchronisés).
+- [x] `player-vs-ai` (humain contre IA sélectionnée) — **local canvas**.
+- [x] `ai-vs-ai` (choix IA gauche et IA droite) — **local canvas**.
+- [x] `ai-auto` (application contre elle-même, mode démo) — **local canvas**.
 
 ### Définition de terminé
-- Les 4 modes sont accessibles depuis le menu.
-- Chaque mode aboutit à une partie jouable de bout en bout.
+- [x] Les 4 modes sont accessibles depuis le menu.
+- [x] Chaque mode aboutit à une partie jouable **en local**.
+- [ ] PvP humain vs humain **validé en ligne** (même état serveur pour les deux).
 
 ## Milestone 6 - Scores, historique, leaderboard (priorité moyenne)
 ### Livrables
-- Persistance de fin de match (mode, score, durée, gagnant).
-- Historique utilisateur.
-- Leaderboard global utilisateurs.
-- Statistiques IA vs IA.
+- [x] Persistance de fin de match (statut, scores, gagnant, durée — via API `finish`).
+- [x] Historique utilisateur (`GET /api/results` + bouton menu).
+- [x] Leaderboard global utilisateurs (`GET /api/leaderboard` + bouton menu).
+- [x] Statistiques IA vs IA (`GET /api/ai/stats` agrégé depuis la base).
 
 ### Définition de terminé
-- Les résultats sont visibles après redémarrage.
-- Le classement reflète correctement les résultats.
+- [ ] Les résultats sont visibles après redémarrage **avec base PostgreSQL migrée et alimentée** (à valider sur environnement réel).
+- [ ] Le classement reflète correctement les résultats **sur données réelles** (jeux de test + vérif manuelle).
 
 ## Milestone 7 - Qualité, tests, déploiement (priorité haute)
 ### Livrables
-- Tests unitaires (moteur + IA).
-- Tests d'intégration API (auth + games).
-- Documentation `.env` (`DATABASE_URL`, `NEXTAUTH_SECRET`, clés Pusher).
-- Vérification `npm run lint` + `npm run build`.
-- Guide de déploiement Vercel.
-- Guide de bascule vers serveur dédié (variables, build/start, persistance, réseau).
+- [ ] Tests unitaires (moteur + IA).
+- [ ] Tests d'intégration API (auth + games).
+- [x] Documentation `.env` partielle (`README`: `DATABASE_URL`, `NEXTAUTH_SECRET`, clés Pusher).
+- [x] Vérification `npm run lint` + `npm run build` (build OK ; Prisma 5 + `dynamic = force-dynamic` sur les routes concernées).
+- [ ] Guide de déploiement **production** (serveur dédié : Node, HTTPS, PostgreSQL, variables, smoke tests, `pong-ai.basillecorp.dev`).
+- [ ] (Optionnel) Note courte « preview Vercel » sans en faire un prérequis produit.
 
 ### Définition de terminé
-- Build et lint passent en local.
-- Déploiement Vercel opérationnel.
+- [x] Build et lint passent en local.
+- [ ] Déploiement **production** opérationnel et **smoké** de bout en bout.
 
 ## Dépendances critiques
-1. Auth et base de données avant les routes de scores et historique.
-2. Moteur serveur avant la synchronisation temps réel complète.
-3. Temps réel avant validation définitive du mode PvP.
-4. Données persistées avant leaderboard final.
+1. [x] Auth et schéma base avant les routes de scores et historique (structure prête).
+2. [x] Moteur serveur avant la synchronisation temps réel complète (code présent).
+3. [ ] Temps réel + client synchronisé avant validation définitive du mode PvP.
+4. [ ] Données persistées en environnement réel avant leaderboard « prod ».
 
 ## Critères de validation finaux
-- Création de compte et connexion fonctionnelles.
-- PvP temps réel entre deux utilisateurs connectés.
-- PvIA fonctionnel avec IA sélectionnable.
-- IAvsIA fonctionnel avec sélection IA1/IA2.
-- Mode auto fonctionnel.
-- Historique + highscores alimentés par les résultats.
-- Application déployable et fonctionnelle sur Vercel gratuit.
+- [x] Création de compte et connexion fonctionnelles (en local / avec DB configurée).
+- [ ] PvP temps réel entre deux utilisateurs connectés.
+- [x] PvIA fonctionnel avec IA sélectionnable (canvas local).
+- [x] IAvsIA fonctionnel avec sélection IA1/IA2 (canvas local).
+- [x] Mode auto fonctionnel.
+- [x] Historique + highscores: **API + déclenchement fin de partie côté client** (à valider avec DB réelle).
+- [x] Application **buildable** (`next build` OK).
+- [ ] Application déployée et **smokée** en **production** sur `https://pong-ai.basillecorp.dev` (parcours auth + matchs + scores).

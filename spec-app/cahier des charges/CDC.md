@@ -14,7 +14,7 @@ Le projet inclut:
 - un systeme temps reel,
 - une persistance des donnees.
 
-Le developpement doit rester portable: test sur Vercel, puis deploiement production sur serveur dedie.
+La **reference de deploiement** est la **production** sur serveur dedie (`https://pong-ai.basillecorp.dev`). Un hebergement type Vercel peut servir de **test ou preview optionnel**, sans piloter les choix d'architecture.
 
 ## 2. Objectifs fonctionnels
 
@@ -83,16 +83,14 @@ Le developpement doit rester portable: test sur Vercel, puis deploiement product
 
 ## 4. Strategie de deploiement
 
-### A. Environnement de test
-- Deploiement rapide sur Vercel gratuit pour valider l'idee.
-- Verifier parcours complet: auth, match, score, historique.
-
-### B. Environnement de production
-- Deploiement sur serveur dedie (Node) si validation metier.
-- Meme base applicative, sans couplage fort a Vercel.
+### A. Environnement de production (objectif)
+- Deploiement sur serveur dedie (Node en execution continue).
 - Domaine cible: `https://pong-ai.basillecorp.dev`.
-- Base PostgreSQL externe persistante.
-- Variables d'environnement centralisees.
+- HTTPS, PostgreSQL externe persistante, variables d'environnement centralisees.
+- Validation du parcours complet: auth, matchs (dont multijoueur), scores, historique.
+
+### B. Environnement de test (optionnel)
+- Preview ou hebergement ephemere (ex. Vercel) **uniquement** pour demonstration, sans contraindre la conception du temps reel ni du stockage des matchs en cours.
 
 ## 5. Modele de donnees minimum
 
@@ -114,7 +112,7 @@ Champs importants:
 3. Integration temps reel fonctionnelle.
 4. Frontend complet (menu, jeu, auth, resultats, highscores).
 5. Sauvegarde des matchs + leaderboard + statistiques IA.
-6. Documentation de deploiement test (Vercel) et production (serveur dedie).
+6. Documentation de deploiement **production** (serveur dedie) ; note optionnelle pour preview / test si besoin.
 
 ## 7. Criteres d'acceptation
 
@@ -125,12 +123,11 @@ Champs importants:
 - Le mode auto fonctionne sans intervention humaine.
 - Les resultats sont persistants et visibles en historique.
 - Le leaderboard est alimente par les matchs termines.
-- L'application est deployable sur Vercel pour validation.
-- L'application est portable vers serveur dedie sans refonte majeure.
+- L'application est deployable en **production** sur serveur dedie (`https://pong-ai.basillecorp.dev`).
+- L'application reste portable (pas de dependance obligatoire a un hebergeur precis).
 
 ## 8. Contraintes et risques
 
-- Vercel serverless limite certaines approches WebSocket natives:
-  le provider temps reel gere est obligatoire pour la phase test.
-- Eviter les dependances proprietaires non essentielles.
+- En **production** sur un seul Node (ou avec plusieurs workers), prevoir ou un **store partage** (ex. Redis) pour l'etat des matchs, ou un **seul worker** pour la boucle de jeu — sinon risque d'incoherence multijoueur.
+- Eviter les dependances proprietaires non essentielles a un hebergeur.
 - Garantir des performances stables sur navigateur standard.

@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/server/prisma'
 import { getAuthSession } from '@/lib/server/session'
 
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   const session = await getAuthSession()
   if (!session?.user?.id) {

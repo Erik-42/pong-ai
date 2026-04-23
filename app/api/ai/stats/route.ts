@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import { AiType } from '@prisma/client'
 import { prisma } from '@/lib/server/prisma'
 
+export const dynamic = 'force-dynamic'
+
 interface AIStats {
   random: { wins: number; losses: number }
   chaser: { wins: number; losses: number }

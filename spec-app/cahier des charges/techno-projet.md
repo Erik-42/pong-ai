@@ -6,7 +6,7 @@ Ce document definit les choix techniques de reference pour construire `Pong AI`:
 - jeu navigateur en temps reel,
 - backend de gestion utilisateur et parties,
 - persistance des resultats,
-- architecture portable entre Vercel (test) et serveur dedie (production).
+- **cible principale** : serveur dedie en production (Node long-running). Un hebergeur type Vercel peut servir de **preview optionnelle** sans influencer l'architecture.
 
 ## 2. Stack technique validee
 
@@ -30,8 +30,9 @@ Ce document definit les choix techniques de reference pour construire `Pong AI`:
 - Provider credentials (email + mot de passe hashé)
 
 ### Temps reel
-- `Pusher` (serveur + client)
-- Channels par partie pour diffuser l'etat de match
+- **Production** : WebSocket (Socket.io ou `ws`) ou boucle serveur + broadcast, selon l'implementation (un processus stable simplifie l'etat des matchs).
+- **Alternative** : `Pusher` (ou equivalent SaaS) si l'on prefere un bus externe ; le code actuel inclut des helpers Pusher.
+- Channels / rooms par partie pour diffuser l'etat du match
 
 ### Validation et securite
 - `zod` pour valider les payloads API
@@ -73,20 +74,19 @@ Enums minimaux:
 - Composants UI decouples et reutilisables.
 - Nommage des fichiers coherent avec le dossier.
 - Logique metier isolee de la couche UI.
-- Eviter les APIs proprietaires Vercel non essentielles.
+- Eviter les APIs proprietaires d'un hebergeur precis (Vercel ou autre) pour le coeur metier.
 
 ## 6. Strategie de deploiement
 
-### Phase test (validation produit)
-- Hebergement Vercel gratuit.
-- Objectif: valider les flux fonctionnels rapidement.
-
-### Phase production (cible)
-- Hebergement sur serveur dedie (Node.js).
+### Production (reference)
+- Hebergement sur **serveur dedie** (VPS / cloud) avec **Node.js** en execution continue (`next start`, PM2, systemd, ou conteneur).
 - Domaine cible: `https://pong-ai.basillecorp.dev`.
-- Meme base de code avec adaptation minimale.
-- Base PostgreSQL externe persistante.
-- Variables d'environnement standardisees.
+- HTTPS (reverse proxy type Caddy ou Nginx + certificats).
+- PostgreSQL externe persistant (sauvegardes planifiees).
+- Variables d'environnement standardisees (fichier `.env` sur le serveur, secrets hors depot).
+
+### Test / preview (optionnel)
+- Deploiement ephemere (ex. Vercel) **uniquement** pour demonstration rapide, sans contraindre le design (pas d'etat de match reparti sur des lambdas sans Redis).
 
 Variables attendues:
 - `DATABASE_URL`

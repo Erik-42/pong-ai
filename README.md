@@ -27,7 +27,7 @@ Le projet vise une architecture fullstack `Next.js + TypeScript`, avec backend A
 
 - **Modes complets** : joueur vs joueur, joueur vs IA, IA vs IA et mode auto (application vs application).
 - **IA modulaires** : plusieurs comportements sélectionnables selon la difficulté.
-- **Approche web moderne** : frontend et backend unifiés, déployables sur Vercel.
+- **Approche web moderne** : frontend et backend unifiés dans Next.js, **cible production** sur serveur dédié (Node).
 - **Évolutif** : base prête pour classement global, historique des matchs et statistiques.
 
 <p align="right">(<a href="#readme-top">retour en haut</a>)</p>
@@ -75,8 +75,8 @@ Puis ouvrir [http://localhost:3000](http://localhost:3000).
 ## Architecture
 
 - **Frontend** : `Next.js` (App Router), React, TypeScript.
-- **Backend** : API routes Next.js (serverless sur Vercel).
-- **Realtime** : provider managé (prévu: Pusher) pour la synchronisation des parties.
+- **Backend** : API routes Next.js (même processus Node en prod avec `next start`).
+- **Realtime** : WebSocket ou service managé (ex. Pusher) pour synchroniser les parties — le déploiement **prod** sur VPS permet un serveur long-running adapté au multijoueur.
 - **Données** : Prisma + PostgreSQL (persistences utilisateurs/matchs/scores).
 - **Styles** : CSS par composant avec convention BEM.
 - **IA** : registre de comportements IA côté moteur de jeu.
@@ -85,17 +85,12 @@ Puis ouvrir [http://localhost:3000](http://localhost:3000).
 
 ## Déploiement
 
-Stratégie prévue:
+**Objectif principal** : production sur **serveur dédié** (VPS / cloud) avec Node en exécution continue.
 
-- **Phase test / validation produit**: déploiement sur Vercel (offre gratuite).
-- **Phase production**: déploiement sur serveur dédié (VPS ou cloud) sans dépendance forte à Vercel.
-- **Domaine de production prévu**: [https://pong-ai.basillecorp.dev](https://pong-ai.basillecorp.dev)
+- **Domaine de production** : [https://pong-ai.basillecorp.dev](https://pong-ai.basillecorp.dev)
+- **Commande type** : `npm run build && npm run start` (souvent derrière un reverse proxy HTTPS, avec PM2/systemd ou Docker selon ton infra).
 
-Déploiement de test recommandé sur Vercel :
-
-```bash
-vercel
-```
+**Test / preview (optionnel)** : un déploiement sur Vercel ou équivalent peut servir de démo rapide ; ce n’est **pas** la cible d’architecture du jeu multijoueur.
 
 Variables d’environnement attendues (selon les modules activés) :
 
@@ -108,17 +103,12 @@ Variables d’environnement attendues (selon les modules activés) :
 - `NEXT_PUBLIC_PUSHER_KEY`
 - `NEXT_PUBLIC_PUSHER_CLUSTER`
 
-### Préparer la future production (serveur dédié)
+### Bonnes pratiques (prod)
 
-Pour éviter un verrouillage à Vercel pendant le développement:
-
-- garder une logique métier indépendante de la plateforme (moteur de jeu, auth, services DB/realtime dans `lib/server`),
-- éviter toute feature propriétaire Vercel non nécessaire au coeur du produit,
-- centraliser la configuration via variables d’environnement,
-- prévoir une base PostgreSQL externe et persistante,
-- utiliser un provider temps réel managé ou auto-hébergeable compatible Node.
-
-Commande de build portable:
+- Garder la logique métier dans `lib/server` (moteur, auth, DB) pour rester testable et portable.
+- Centraliser la configuration via variables d’environnement.
+- PostgreSQL externe et sauvegardes pour les comptes et l’historique des matchs.
+- Temps réel : WebSocket sur le même serveur ou bus externe (Pusher, etc.) selon ton choix.
 
 ```bash
 npm run build && npm run start

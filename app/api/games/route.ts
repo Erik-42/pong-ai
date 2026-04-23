@@ -5,6 +5,8 @@ import { prisma } from '@/lib/server/prisma'
 import { getAuthSession } from '@/lib/server/session'
 import { matchStore } from '@/lib/server/game-engine/store'
 
+export const dynamic = 'force-dynamic'
+
 const createGameSchema = z.object({
   mode: z.enum(['player-vs-player', 'player-vs-ai', 'ai-vs-ai', 'ai-auto']),
   player1AI: z.enum(['player', 'random', 'chaser', 'predictive', 'perfect']).default('player'),

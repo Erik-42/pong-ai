@@ -2,8 +2,11 @@ import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/server/prisma'
 import { matchStore } from '@/lib/server/game-engine/store'
+import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { getAuthSession } from '@/lib/server/session'
 import { broadcastMatchUpdate } from '@/lib/server/realtime/pusher-server'
+
+export const dynamic = 'force-dynamic'
 
 const updateSchema = z.object({
   action: z.enum(['join', 'input', 'tick', 'finish']),
@@ -52,7 +55,9 @@ export async function PUT(
 
     const action = parsed.data.action
     const side = parsed.data.side
-    let liveMatch = matchStore.get(params.id)
+    let liveMatch: MatchRuntimeState | null | undefined = matchStore.get(
+      params.id
+    )
 
     if (action === 'join') {
       if (!session?.user?.id || !side) {
