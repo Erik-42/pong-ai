@@ -1,54 +1,181 @@
-# Pong AI
+<a name="readme-top"></a>
 
-Jeu de Pong contrôlé par des IA pour les challenger. Jouable sur navigateur avec plusieurs modes de jeu.
+<br />
+<!-- PROJECT LOGO -->
+<br />
+<div align="center">
+  <h1>Pong-AI</h1>
+  <h4>Version 1.0.0</h4>
+  <a href="https://github.com/Erik-42">
+    <img src="assets/img/hero-banner-pong-ai.png" alt="Pong-AI" width="200">
+  </a>
+</div>
 
-## Fonctionnalités
 
-- **Joueur vs Joueur** : Deux joueurs humains peuvent s'affronter
-- **Joueur vs IA** : Affrontez différentes IA avec différents niveaux de difficulté
-- **IA vs IA** : Observez les IA s'affronter entre elles
-- **Démo Auto** : Mode démonstration où les IA jouent automatiquement
+## À propos
 
-## Types d'IA disponibles
+[![Contributors][contributors-shield]][contributors-url]
+[![Forks][forks-shield]][forks-url]
+[![Issues][issues-shield]][issues-url]
+<br/>
 
-1. **IA Aléatoire** (FACILE) - Mouvements imprévisibles
-2. **IA Poursuivante** (MOYEN) - Suit la balle
-3. **IA Prédictive** (DIFFICILE) - Prédit le mouvement de la balle
-4. **IA Parfaite** (EXTREME) - Prédiction optimale avec simulation parfaite
+**Pong AI** est un jeu de Pong multijoueur jouable dans le navigateur, pensé pour mélanger affrontements humains et intelligence artificielle dans une interface rétro fidèle au jeu original.
 
-## Installation
+Le projet vise une architecture fullstack `Next.js + TypeScript`, avec backend API, gestion des utilisateurs, parties temps réel, et persistance des résultats.
+
+**Points forts**
+
+- **Modes complets** : joueur vs joueur, joueur vs IA, IA vs IA et mode auto (application vs application).
+- **IA modulaires** : plusieurs comportements sélectionnables selon la difficulté.
+- **Approche web moderne** : frontend et backend unifiés, déployables sur Vercel.
+- **Évolutif** : base prête pour classement global, historique des matchs et statistiques.
+
+<p align="right">(<a href="#readme-top">retour en haut</a>)</p>
+
+## Mode d’emploi
+
+### Installation
 
 ```bash
 npm install
 ```
 
-## Développement
+### Lancer en développement
 
 ```bash
 npm run dev
 ```
 
-Ouvrez [http://localhost:3000](http://localhost:3000) dans votre navigateur.
+Puis ouvrir [http://localhost:3000](http://localhost:3000).
 
-## Déploiement sur Vercel
+### Contrôles en partie
 
-Le projet est prêt à être déployé sur Vercel :
+- **W / S** : déplacement raquette gauche
+- **Flèche haut / Flèche bas** : déplacement raquette droite
+- **Espace** : pause / reprise
+
+### Modes de jeu
+
+| Mode | Description |
+|------|-------------|
+| **Joueur vs Joueur** | Deux joueurs humains s’affrontent en direct. |
+| **Joueur vs IA** | Un joueur humain affronte une IA sélectionnée. |
+| **IA vs IA** | Deux IA s’affrontent selon les profils choisis. |
+| **Démo Auto** | L’application joue automatiquement une partie de démonstration. |
+
+### IA disponibles
+
+1. **IA Aléatoire** (facile) - déplacements imprévisibles.
+2. **IA Poursuivante** (moyen) - suit la balle de manière simple.
+3. **IA Prédictive** (difficile) - anticipe la trajectoire.
+4. **IA Parfaite** (extrême) - comportement optimisé.
+
+<p align="right">(<a href="#readme-top">retour en haut</a>)</p>
+
+## Architecture
+
+- **Frontend** : `Next.js` (App Router), React, TypeScript.
+- **Backend** : API routes Next.js (serverless sur Vercel).
+- **Realtime** : provider managé (prévu: Pusher) pour la synchronisation des parties.
+- **Données** : Prisma + PostgreSQL (persistences utilisateurs/matchs/scores).
+- **Styles** : CSS par composant avec convention BEM.
+- **IA** : registre de comportements IA côté moteur de jeu.
+
+<p align="right">(<a href="#readme-top">retour en haut</a>)</p>
+
+## Déploiement
+
+Stratégie prévue:
+
+- **Phase test / validation produit**: déploiement sur Vercel (offre gratuite).
+- **Phase production**: déploiement sur serveur dédié (VPS ou cloud) sans dépendance forte à Vercel.
+- **Domaine de production prévu**: [https://pong-ai.basillecorp.dev](https://pong-ai.basillecorp.dev)
+
+Déploiement de test recommandé sur Vercel :
 
 ```bash
 vercel
 ```
 
-Le backend est intégré dans les API routes Next.js et fonctionne en mode serverless.
+Variables d’environnement attendues (selon les modules activés) :
 
-## Contrôles
+- `DATABASE_URL`
+- `NEXTAUTH_SECRET`
+- `PUSHER_APP_ID`
+- `PUSHER_KEY`
+- `PUSHER_SECRET`
+- `PUSHER_CLUSTER`
+- `NEXT_PUBLIC_PUSHER_KEY`
+- `NEXT_PUBLIC_PUSHER_CLUSTER`
 
-- **W/S** : Mouvement de la raquette de gauche
-- **↑/↓** : Mouvement de la raquette de droite
-- **Espace** : Pause/Reprendre
+### Préparer la future production (serveur dédié)
 
-## Architecture
+Pour éviter un verrouillage à Vercel pendant le développement:
 
-- **Frontend** : Next.js 14 avec React et TypeScript
-- **Backend** : API Routes Next.js (serverless)
-- **Styles** : CSS avec architecture BEM
-- **IA** : Système modulaire de contrôle d'IA
+- garder une logique métier indépendante de la plateforme (moteur de jeu, auth, services DB/realtime dans `lib/server`),
+- éviter toute feature propriétaire Vercel non nécessaire au coeur du produit,
+- centraliser la configuration via variables d’environnement,
+- prévoir une base PostgreSQL externe et persistante,
+- utiliser un provider temps réel managé ou auto-hébergeable compatible Node.
+
+Commande de build portable:
+
+```bash
+npm run build && npm run start
+```
+
+<p align="right">(<a href="#readme-top">retour en haut</a>)</p>
+
+## Licence
+
+Ce projet est distribué sous licence GNU GPL v3 (voir `LICENSE.txt` si présent).
+
+<p align="right">(<a href="#readme-top">retour en haut</a>)</p>
+
+## Contact
+
+<div align="center">
+
+[![GitHub followers][github followers-shield]][github followers-url]
+[![Stargazers][stars-shield]][stars-url]
+[![GitHub repo][github repo-shield]][github repo-url]
+[![wakatime](https://wakatime.com/badge/user/f84d00d8-fee3-4ca3-803d-3daa3c7053a5.svg)](https://wakatime.com/@f84d00d8-fee3-4ca3-803d-3daa3c7053a5)
+
+[![Github Badge][github badge-shield]][github badge-url]
+[![LinkedIn][linkedin-shield]][linkedin-url]
+
+[https://buymeacoffee.com/meseneriko](https://buymeacoffee.com/meseneriko)
+
+<a href="https://buymeacoffee.com/meseneriko">
+    <img src="./assets/img/bmc_qr.png" alt="Buy My Coffee" width="20%" style="background-color:grey">
+</a>  
+<p></p>
+<p></p>
+<a href = 'https://basillecorp.dev'> <img width = '32px' align= 'center' src="https://raw.githubusercontent.com/rahulbanerjee26/githubAboutMeGenerator/main/icons/portfolio.png"/> basillecorp.dev</a>
+
+mesen.erik@gmail.com
+
+</div>
+
+<p align="right">(<a href="#readme-top">retour en haut</a>)</p>
+
+<!-- MARKDOWN LINKS & IMAGES -->
+
+[wakatime-shield]: https://wakatime.com/badge/user/f84d00d8-fee3-4ca3-803d-3daa3c7053a5.svg
+[wakatime-url]: https://wakatime.com/@f84d00d8-fee3-4ca3-803d-3daa3c7053a5
+[github badge-shield]: https://img.shields.io/badge/Github-Erik--42-155?style=for-the-badge&logo=github
+[github badge-url]: https://github.com/Erik-42
+[github repo-shield]: https://img.shields.io/badge/Repositories--blue
+[github repo-url]: https://github.com/Erik-124/Erik-42?tab=repositories
+[github followers-shield]: https://img.shields.io/github/followers/Erik-42
+[github followers-url]: https://github.com/followers/Erik-42
+[contributors-shield]: https://img.shields.io/github/contributors/Erik-42/pong-ai
+[contributors-url]: https://github.com/Erik-42/pong-ai/graphs/contributors
+[forks-shield]: https://img.shields.io/github/forks/Erik-42/pong-ai
+[forks-url]: https://github.com/Erik-42/pong-ai/forks
+[issues-shield]: https://img.shields.io/github/issues-raw/Erik-42/pong-ai
+[issues-url]: https://github.com/Erik-42/pong-ai/issues
+[stars-shield]: https://img.shields.io/github/stars/Erik-42/pong-ai
+[stars-url]: https://github.com/Erik-42?tab=stars
+[linkedin-shield]: https://img.shields.io/badge/-LinkedIn-black.svg?style=for-the-badge&logo=linkedin&colorB=555
+[linkedin-url]: https://www.linkedin.com/in/erik-mesen/

@@ -1,0 +1,71 @@
+export type GameMode = 'player-vs-player' | 'player-vs-ai' | 'ai-vs-ai' | 'ai-auto'
+export type GameStatus = 'waiting' | 'playing' | 'finished'
+export type PlayerSide = 'left' | 'right'
+export type AIType = 'random' | 'chaser' | 'predictive' | 'perfect'
+export type PlayerKind = 'human' | 'ai'
+
+export interface BallState {
+  x: number
+  y: number
+  vx: number
+  vy: number
+  radius: number
+}
+
+export interface PaddleState {
+  y: number
+  width: number
+  height: number
+  speed: number
+}
+
+export interface ScoreState {
+  left: number
+  right: number
+}
+
+export interface InputState {
+  up: boolean
+  down: boolean
+}
+
+export interface SideConfig {
+  kind: PlayerKind
+  aiType?: AIType
+  userId?: string
+  username?: string
+}
+
+export interface MatchConfig {
+  id: string
+  mode: GameMode
+  width: number
+  height: number
+  maxScore: number
+  left: SideConfig
+  right: SideConfig
+}
+
+export interface MatchRuntimeState {
+  id: string
+  mode: GameMode
+  status: GameStatus
+  width: number
+  height: number
+  ball: BallState
+  paddles: {
+    left: PaddleState
+    right: PaddleState
+  }
+  score: ScoreState
+  inputs: {
+    left: InputState
+    right: InputState
+  }
+  left: SideConfig
+  right: SideConfig
+  winner: PlayerSide | null
+  startedAt: number
+  updatedAt: number
+  maxScore: number
+}
