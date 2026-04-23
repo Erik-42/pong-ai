@@ -1,3 +1,4 @@
+import { PONG_PACE } from '@/lib/game-pace'
 import { getAIMove } from '@/lib/server/ai/registry'
 import type {
   MatchConfig,
@@ -17,13 +18,23 @@ export class GameEngine {
       ball: {
         x: config.width / 2,
         y: config.height / 2,
-        vx: Math.random() > 0.5 ? 4 : -4,
-        vy: Math.random() > 0.5 ? 3 : -3,
+        vx: Math.random() > 0.5 ? PONG_PACE.ballInitialVx : -PONG_PACE.ballInitialVx,
+        vy: Math.random() > 0.5 ? PONG_PACE.ballInitialVy : -PONG_PACE.ballInitialVy,
         radius: 8,
       },
       paddles: {
-        left: { y: config.height / 2 - 50, width: 12, height: 100, speed: 6 },
-        right: { y: config.height / 2 - 50, width: 12, height: 100, speed: 6 },
+        left: {
+          y: config.height / 2 - 50,
+          width: 12,
+          height: 100,
+          speed: PONG_PACE.paddleSpeed,
+        },
+        right: {
+          y: config.height / 2 - 50,
+          width: 12,
+          height: 100,
+          speed: PONG_PACE.paddleSpeed,
+        },
       },
       score: { left: 0, right: 0 },
       inputs: {
@@ -54,6 +65,11 @@ export class GameEngine {
 
   tick(state: MatchRuntimeState) {
     if (state.status === 'finished') {
+      return state
+    }
+
+    if (state.status === 'waiting') {
+      state.updatedAt = Date.now()
       return state
     }
 
@@ -158,7 +174,8 @@ export class GameEngine {
   private resetBall(state: MatchRuntimeState, toward: number) {
     state.ball.x = state.width / 2
     state.ball.y = state.height / 2
-    state.ball.vx = 4 * toward
-    state.ball.vy = Math.random() > 0.5 ? 3 : -3
+    state.ball.vx = PONG_PACE.ballServeVx * toward
+    state.ball.vy =
+      Math.random() > 0.5 ? PONG_PACE.ballServeVy : -PONG_PACE.ballServeVy
   }
 }

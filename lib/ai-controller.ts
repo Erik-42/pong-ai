@@ -1,3 +1,5 @@
+import { PONG_PACE } from '@/lib/game-pace'
+
 interface Ball {
   x: number
   y: number
@@ -31,23 +33,23 @@ export class AIController {
     }
   }
 
-  private randomAI(paddle: Paddle, canvasHeight: number): number {
-    // Mouvement aléatoire lent
+  private randomAI(_paddle: Paddle, _canvasHeight: number): number {
+    const s = Math.round(PONG_PACE.paddleSpeed * 0.55)
     if (Math.random() < 0.5) {
-      return 2
+      return s
     }
-    return -2
+    return -s
   }
 
   private chaserAI(ball: Ball, paddle: Paddle, canvasHeight: number): number {
-    // Suit la balle avec une vitesse constante
+    const step = Math.round(PONG_PACE.paddleSpeed * 0.85)
     const paddleCenter = paddle.y + paddle.height / 2
     const ballCenter = ball.y
 
     if (paddleCenter < ballCenter - 5) {
-      return 3
+      return step
     } else if (paddleCenter > ballCenter + 5) {
-      return -3
+      return -step
     }
     return 0
   }
@@ -76,11 +78,11 @@ export class AIController {
       dx *= 0.99
     }
 
-    // Va à la position prédite
+    const step = Math.round(PONG_PACE.paddleSpeed * 1.1)
     if (paddleCenter < predictedY - 5) {
-      return 4
+      return step
     } else if (paddleCenter > predictedY + 5) {
-      return -4
+      return -step
     }
     return 0
   }
@@ -109,11 +111,12 @@ export class AIController {
     }
 
     const targetY = predictedY - paddle.height / 2
+    const step = Math.round(PONG_PACE.paddleSpeed * 1.25)
 
     if (paddle.y < targetY - 2) {
-      return 5
+      return step
     } else if (paddle.y > targetY + 2) {
-      return -5
+      return -step
     }
     return 0
   }

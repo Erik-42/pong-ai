@@ -41,6 +41,12 @@ class MatchStore {
       },
     })
 
+    if (payload.mode === 'player-vs-player') {
+      match.status = 'waiting'
+    } else {
+      match.status = 'playing'
+    }
+
     this.matches.set(match.id, match)
     return match
   }
@@ -55,14 +61,41 @@ class MatchStore {
 
   join(id: string, side: PlayerSide, userId: string) {
     const match = this.matches.get(id)
-    if (!match || match.status !== 'waiting') {
+    if (!match || match.status === 'finished') {
       return null
     }
 
-    match[side].kind = 'human'
+    if (match.mode !== 'player-vs-player') {
+      return null
+    }
+
+    if (match[side].kind !== 'human' || match[side].userId) {
+      return null
+    }
+
     match[side].userId = userId
     match.updatedAt = Date.now()
+
+    if (match.left.userId && match.right.userId) {
+      match.status = 'playing'
+    }
+
     return match
+  }
+
+  /** Annule un join en mémoire si la persistance a échoué (ex. place déjà prise en base). */
+  revertJoin(id: string, side: PlayerSide) {
+    const match = this.matches.get(id)
+    if (!match || match.mode !== 'player-vs-player') {
+      return
+    }
+    if (match[side].kind === 'human') {
+      match[side].userId = undefined
+    }
+    if (!match.left.userId || !match.right.userId) {
+      match.status = 'waiting'
+    }
+    match.updatedAt = Date.now()
   }
 
   applyInput(id: string, side: PlayerSide, input: { up: boolean; down: boolean }) {

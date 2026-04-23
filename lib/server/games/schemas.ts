@@ -1,0 +1,21 @@
+import { z } from 'zod'
+
+export const createGameBodySchema = z.object({
+  mode: z.enum(['player-vs-player', 'player-vs-ai', 'ai-vs-ai', 'ai-auto']),
+  player1AI: z
+    .enum(['player', 'random', 'chaser', 'predictive', 'perfect'])
+    .default('player'),
+  player2AI: z
+    .enum(['player', 'random', 'chaser', 'predictive', 'perfect'])
+    .default('player'),
+})
+
+export const updateGameBodySchema = z.object({
+  action: z.enum(['join', 'input', 'finish']),
+  side: z.enum(['left', 'right']).optional(),
+  up: z.boolean().optional(),
+  down: z.boolean().optional(),
+})
+
+export type CreateGameBody = z.infer<typeof createGameBodySchema>
+export type UpdateGameBody = z.infer<typeof updateGameBodySchema>
