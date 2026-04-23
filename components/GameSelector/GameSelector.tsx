@@ -2,12 +2,13 @@
 
 import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import PongGame from '@/components/PongGame/PongGame'
+import type { PongApiMode } from '@/types/pong-ui'
 import Stats from '@/components/Stats/Stats'
 import './GameSelector.css'
 
-type GameMode = 'player-vs-player' | 'player-vs-ai' | 'ai-vs-ai' | 'ai-auto'
+type GameMode = PongApiMode
 
 interface AIOption {
   id: string
@@ -22,85 +23,169 @@ const AI_OPTIONS: AIOption[] = [
   { id: 'perfect', name: 'IA Parfaite', level: 'EXTREME' },
 ]
 
+function mapModeToPongProps(mode: GameMode) {
+  if (mode === 'ai-auto') {
+    return {
+      mode: 'ai-vs-ai' as const,
+      player1AI: 'random',
+      player2AI: 'chaser',
+    }
+  }
+  if (mode === 'ai-vs-ai') {
+    return { mode: 'ai-vs-ai' as const, player1AI: undefined, player2AI: undefined }
+  }
+  if (mode === 'player-vs-ai') {
+    return { mode: 'player-vs-ai' as const, player1AI: undefined, player2AI: undefined }
+  }
+  return { mode: 'player-vs-player' as const, player1AI: undefined, player2AI: undefined }
+}
+
 export default function GameSelector() {
   const { data: session, status } = useSession()
   const [gameMode, setGameMode] = useState<GameMode | null>(null)
   const [player1AI, setPlayer1AI] = useState<string>('player')
   const [player2AI, setPlayer2AI] = useState<string>('player')
-  const [leaderboard, setLeaderboard] = useState<Array<{ user: { username: string }; points: number }>>([])
-  const [results, setResults] = useState<Array<{ id: string; scoreLeft: number; scoreRight: number; mode: string }>>([])
+  const [leaderboard, setLeaderboard] = useState<
+    Array<{ user: { username: string }; points: number }>
+  >([])
+  const [results, setResults] = useState<
+    Array<{ id: string; scoreLeft: number; scoreRight: number; mode: string }>
+  >([])
   const [activeGameId, setActiveGameId] = useState<string | null>(null)
+  const [demoRestartPending, setDemoRestartPending] = useState(false)
+  const [menuError, setMenuError] = useState<string | null>(null)
 
-  const fetchLeaderboard = async () => {
+  const fetchLeaderboard = useCallback(async () => {
     const response = await fetch('/api/leaderboard')
     const data = await response.json()
     setLeaderboard(data.leaderboard ?? [])
-  }
+  }, [])
 
-  const fetchResults = async () => {
+  const fetchResults = useCallback(async () => {
     if (!session?.user?.id) return
     const response = await fetch('/api/results')
     if (!response.ok) return
     const data = await response.json()
     setResults(data.results ?? [])
-  }
+  }, [session?.user?.id])
 
   const handleStartGame = async (mode: GameMode) => {
+    setMenuError(null)
+    const body =
+      mode === 'ai-auto'
+        ? { mode, player1AI: 'random', player2AI: 'chaser' }
+        : { mode, player1AI, player2AI }
+
     const response = await fetch('/api/games', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ mode, player1AI, player2AI }),
+      body: JSON.stringify(body),
     })
-    if (response.ok) {
-      const data = await response.json()
-      setActiveGameId(data.game?.id ?? null)
+
+    const errJson = await response.json().catch(() => ({}))
+
+    if (!response.ok) {
+      setMenuError(
+        typeof errJson.error === 'string'
+          ? errJson.error
+          : `Impossible de créer la partie (${response.status}).`
+      )
+      return
     }
+
+    setActiveGameId(errJson.game?.id ?? null)
     setGameMode(mode)
   }
 
   const handleBack = () => {
     setGameMode(null)
     setActiveGameId(null)
+    setDemoRestartPending(false)
+    setMenuError(null)
   }
 
-  const handleMatchFinished = async (result: { player1: number; player2: number }) => {
-    if (!activeGameId) return
-    await fetch(`/api/games/${activeGameId}`, {
-      method: 'PUT',
+  const handleRestartDemo = useCallback(async () => {
+    const previousId = activeGameId
+    setDemoRestartPending(true)
+    if (previousId) {
+      await fetch(`/api/games/${previousId}`, { method: 'DELETE' }).catch(() => null)
+    }
+    const response = await fetch('/api/games', {
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        action: 'finish',
-        winner: result.player1 > result.player2 ? 'left' : 'right',
+        mode: 'ai-auto',
+        player1AI: 'random',
+        player2AI: 'chaser',
       }),
     })
-    fetchLeaderboard().catch(() => null)
-    fetchResults().catch(() => null)
-  }
+    const errJson = await response.json().catch(() => ({}))
+    if (!response.ok) {
+      setDemoRestartPending(false)
+      return
+    }
+    setActiveGameId(errJson.game?.id ?? null)
+    setDemoRestartPending(false)
+  }, [activeGameId])
 
-  if (gameMode === 'ai-auto') {
-    return (
-      <div className="game-selector">
-        <PongGame
-          mode="ai-vs-ai"
-          player1AI="random"
-          player2AI="chaser"
-          onGameEnd={handleBack}
-          onMatchFinished={handleMatchFinished}
-        />
-      </div>
-    )
-  }
+  const handleMatchFinished = useCallback(
+    async (_scores: { player1: number; player2: number }) => {
+      if (!activeGameId) return
+      await fetch(`/api/games/${activeGameId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'finish',
+        }),
+      })
+      fetchLeaderboard().catch(() => null)
+      fetchResults().catch(() => null)
+    },
+    [activeGameId, fetchLeaderboard, fetchResults]
+  )
 
   if (gameMode) {
+    const { mode: pongMode, player1AI: p1, player2AI: p2 } = mapModeToPongProps(gameMode)
+    const resolvedP1 =
+      gameMode === 'ai-auto'
+        ? p1!
+        : gameMode === 'ai-vs-ai'
+          ? player1AI
+          : gameMode === 'player-vs-ai'
+            ? player1AI
+            : 'player'
+    const resolvedP2 =
+      gameMode === 'ai-auto'
+        ? p2!
+        : gameMode === 'ai-vs-ai' || gameMode === 'player-vs-ai'
+          ? player2AI
+          : 'player'
+
     return (
       <div className="game-selector">
-        <PongGame
-          mode={gameMode}
-          player1AI={gameMode === 'ai-vs-ai' ? player1AI : gameMode === 'player-vs-ai' ? player1AI : 'player'}
-          player2AI={gameMode === 'ai-vs-ai' || gameMode === 'player-vs-ai' ? player2AI : 'player'}
-          onGameEnd={handleBack}
-          onMatchFinished={handleMatchFinished}
-        />
+        {demoRestartPending ? (
+          <div className="game-selector__demo-restart-panel">
+            <button type="button" className="game-selector__button" onClick={handleBack}>
+              Retour au menu
+            </button>
+            <p className="game-selector__demo-restart" role="status">
+              Relance de la démo…
+            </p>
+          </div>
+        ) : (
+          <PongGame
+            key={activeGameId ?? 'pending'}
+            gameId={activeGameId}
+            userId={session?.user?.id}
+            apiMode={gameMode}
+            mode={pongMode}
+            player1AI={resolvedP1}
+            player2AI={resolvedP2}
+            onGameEnd={handleBack}
+            onMatchFinished={handleMatchFinished}
+            onRestartDemo={gameMode === 'ai-auto' ? handleRestartDemo : undefined}
+          />
+        )}
       </div>
     )
   }
@@ -109,11 +194,26 @@ export default function GameSelector() {
     <div className="game-selector">
       <div className="game-selector__container">
         <h1 className="game-selector__title">PONG AI</h1>
+
+        {status !== 'authenticated' ? (
+          <div className="game-selector__demo-cta">
+            <button
+              type="button"
+              className="game-selector__button game-selector__button--demo-hero"
+              onClick={() => void handleStartGame('ai-auto')}
+            >
+              Démo Auto
+            </button>
+          </div>
+        ) : null}
+
         <div className="game-selector__auth">
           {status === 'authenticated' ? (
             <>
-              <span>Connecté: {session.user?.name ?? session.user?.email}</span>
-              <button className="game-selector__button" onClick={() => signOut()}>
+              <span className="game-selector__user">
+                Connecté : {session.user?.name ?? session.user?.email}
+              </span>
+              <button type="button" className="game-selector__button" onClick={() => signOut()}>
                 Déconnexion
               </button>
             </>
@@ -128,45 +228,55 @@ export default function GameSelector() {
             </>
           )}
         </div>
-        
+
+        {menuError ? <div className="game-selector__error">{menuError}</div> : null}
+
         <Stats />
-        
+
+        {status === 'authenticated' ? (
+          <div className="game-selector__menu">
+            <button
+              type="button"
+              className="game-selector__button"
+              onClick={() => void handleStartGame('player-vs-player')}
+            >
+              Joueur vs Joueur
+            </button>
+
+            <button
+              type="button"
+              className="game-selector__button"
+              onClick={() => void handleStartGame('player-vs-ai')}
+            >
+              Joueur vs IA
+            </button>
+
+            <button
+              type="button"
+              className="game-selector__button"
+              onClick={() => void handleStartGame('ai-vs-ai')}
+            >
+              IA vs IA
+            </button>
+
+            <button
+              type="button"
+              className="game-selector__button"
+              onClick={() => void handleStartGame('ai-auto')}
+            >
+              Démo Auto
+            </button>
+          </div>
+        ) : null}
         <div className="game-selector__menu">
-          <button
-            className="game-selector__button"
-            onClick={() => handleStartGame('player-vs-player')}
-          >
-            Joueur vs Joueur
-          </button>
-
-          <button
-            className="game-selector__button"
-            onClick={() => handleStartGame('player-vs-ai')}
-          >
-            Joueur vs IA
-          </button>
-
-          <button
-            className="game-selector__button"
-            onClick={() => handleStartGame('ai-vs-ai')}
-          >
-            IA vs IA
-          </button>
-
-          <button
-            className="game-selector__button"
-            onClick={() => handleStartGame('ai-auto')}
-          >
-            Démo Auto
-          </button>
-        </div>
-        <div className="game-selector__menu">
-          <button className="game-selector__button" onClick={fetchLeaderboard}>
+          <button type="button" className="game-selector__button" onClick={fetchLeaderboard}>
             Voir highscores
           </button>
-          <button className="game-selector__button" onClick={fetchResults}>
-            Voir mes résultats
-          </button>
+          {status === 'authenticated' ? (
+            <button type="button" className="game-selector__button" onClick={fetchResults}>
+              Voir mes résultats
+            </button>
+          ) : null}
         </div>
 
         {leaderboard.length > 0 ? (
@@ -191,11 +301,14 @@ export default function GameSelector() {
           </div>
         ) : null}
 
-        {gameMode === null && (
+        {status === 'authenticated' ? (
           <div className="game-selector__ai-options">
             <div className="game-selector__ai-option">
-              <label className="game-selector__label">Joueur 1:</label>
+              <label className="game-selector__label" htmlFor="pong-player1">
+                Joueur 1 :
+              </label>
               <select
+                id="pong-player1"
                 className="game-selector__select"
                 value={player1AI}
                 onChange={(e) => setPlayer1AI(e.target.value)}
@@ -210,8 +323,11 @@ export default function GameSelector() {
             </div>
 
             <div className="game-selector__ai-option">
-              <label className="game-selector__label">Joueur 2:</label>
+              <label className="game-selector__label" htmlFor="pong-player2">
+                Joueur 2 :
+              </label>
               <select
+                id="pong-player2"
                 className="game-selector__select"
                 value={player2AI}
                 onChange={(e) => setPlayer2AI(e.target.value)}
@@ -225,9 +341,8 @@ export default function GameSelector() {
               </select>
             </div>
           </div>
-        )}
+        ) : null}
       </div>
     </div>
   )
 }
-

@@ -1,93 +1,131 @@
-Pour une application d'écriture de romans, la charte graphique ne doit pas seulement être "jolie", elle doit surtout **réduire la fatigue visuelle** et **favoriser la concentration** (le "deep work"). Un écrivain peut passer 4 à 6 heures d'affilée devant son écran.
+# Charte graphique — Pong AI
+
+Document de référence pour l’interface et la communication visuelle du projet **Pong AI** (jeu Pong multijoueur / IA dans le navigateur). Il complète `couleurs et polices - themes` et `specs-logo.md`.
+
+---
 
 ## 1. Intentions visuelles
 
-La direction artistique doit rester fidele au Pong original:
-- contraste fort,
+La direction artistique reste fidèle au **Pong original** et aux bannières / logo du dépôt :
+
+- contraste fort (noir / blanc),
 - graphismes minimalistes,
-- lecture immediate de l'action,
-- ambiance retro arcade.
+- lecture immédiate de l’action,
+- ambiance **rétro arcade** et, pour les supports marketing, effet **CRT** (scanlines, léger glow).
 
-Objectif UX:
-- une interface claire pour jouer vite,
-- une separation nette entre menu, jeu et statistiques,
-- zero element decoratif qui masque les informations importantes.
+Objectifs UX :
 
-## 2. Identite visuelle
+- interface claire pour jouer vite ;
+- séparation nette entre menu, jeu et statistiques ;
+- pas d’élément décoratif qui masque score, mode ou état de partie.
+
+---
+
+## 2. Actifs de marque (fichiers du projet)
+
+Ces fichiers sont la **référence visuelle officielle** ; toute évolution UI ou doc promotionnelle doit rester cohérente avec eux.
+
+| Rôle | Chemin (depuis la racine du repo) | Usage typique |
+|------|-------------------------------------|----------------|
+| **Bannière hero** | `assets/img/hero-banner-pong-ai.png` | README, landing, visuels sociaux ; illustre le ton « PONG AI », le CRT, le score pixel et les trois piliers (multijoueur, IA, navigateur). |
+| **Logo principal** | `assets/logo/logo-pong-ai.png` | En-têtes, splash, intégrations UI où le logo est lisible en horizontal. Typo pixel « PONG » blanc, **« AI »** et picto robot en **vert néon terminal**, cadre pixel vert, léger glow. |
+| **Favicon / icône** | `assets/logo/logo-pong-ai.ico` | Onglet navigateur, raccourcis, PWA si applicable. |
+
+Règles :
+
+- ne pas déformer le ratio du logo ; préserver une **marge de respiration** autour du bloc ;
+- sur fond clair, utiliser une version adaptée (voir thème Retro Light dans `couleurs et polices - themes`) ou un fond bandeau sombre derrière le logo ;
+- la bannière hero peut conserver les effets CRT ; **l’aire de jeu en session** reste sobre (noir + blanc, HUD minimal), sauf choix produit explicite d’overlay scanline.
+
+---
+
+## 3. Identité visuelle
 
 ### Style global
-- Minimalisme retro.
-- Geometrie simple (lignes, rectangles, separateurs).
-- Pas d'effets lourds (flous complexes, ombres importantes, gradients agressifs).
+
+- minimalisme rétro ;
+- géométrie simple (lignes, rectangles, séparateurs) ;
+- pas d’effets lourds (flous complexes, ombres portées importantes, dégradés agressifs) dans l’app ; le **glow vert** du logo est réservé au **branding** et à de petits accents UI.
 
 ### Composition
-- Zone de jeu dominante.
-- HUD compact (score, statut de partie, mode actif).
-- Menu lisible avant partie (modes, IA, connexion).
 
-## 3. Palette de couleurs
+- zone de jeu dominante ;
+- HUD compact (score, statut de partie, mode actif) ;
+- menu lisible avant partie (modes, IA, connexion).
 
-### Theme principal "Retro Classic" (defaut)
-- Fond global: `#000000`
-- Fond surface secondaire: `#0D0D0D`
-- Texte principal: `#FFFFFF`
-- Texte secondaire: `#BFBFBF`
-- Ligne terrain / bordures: `#FFFFFF`
-- Accent interactif: `#00E5FF`
-- Accent secondaire: `#00FF85`
+---
 
-### Theme alternatif "Retro Light"
-- Fond global: `#F5F5F5`
-- Fond surface secondaire: `#FFFFFF`
-- Texte principal: `#111111`
-- Texte secondaire: `#444444`
-- Ligne terrain / bordures: `#111111`
-- Accent interactif: `#0066FF`
-- Accent secondaire: `#008F5A`
+## 4. Palette de couleurs
 
-### Couleurs etats
-- Succes: `#22C55E`
-- Avertissement: `#F59E0B`
-- Erreur: `#EF4444`
-- Info: `#38BDF8`
+Les thèmes détaillés (tokens, échelles) sont dans **`couleurs et polices - themes`**. Ici : alignement **charte ↔ logo / hero**.
 
-## 4. Typographie
+### Thème principal « Retro Classic » (défaut)
 
-- Police UI principale: `Press Start 2P` (titres et score).
-- Police UI fallback: `Inter`, `Arial`, sans-serif.
-- Police de texte courant (forms, paragraphes): `Inter`, sans-serif.
+- Fond global : `#000000` (identique hero et terrain).
+- Texte principal : `#FFFFFF`.
+- Lignes terrain / bordures : `#FFFFFF`.
+- **Vert néon marque** (aligné logo `logo-pong-ai.png`, partie « AI » et cadre) : **`#A2D149`** — référence pour accents « terminal / IA » : liens actifs, badges, détails HUD secondaires. À utiliser avec parcimonie (max. 2 accents simultanés par écran).
+- Accents UI déjà définis dans les thèmes (`#00E5FF`, `#00FF85`) restent valides pour interactions (boutons, focus) ; le **vert `#A2D149`** renforce la **cohérence logo / produit** quand un choix unique d’accent « marque » est souhaité.
 
-Regles:
-- Titres courts, en uppercase.
-- Taille minimale lisible sur desktop: 14px.
-- Espacement genereux entre labels de menu pour un clic facile.
+### Thème alternatif « Retro Light »
 
-## 5. Composants et regles UI
+- Inchangé par rapport au fichier thèmes (fond clair, texte foncé) ; le logo pleine couleur sur fond clair peut nécessiter un **fond capsule** `#111` ou déclinaison monochrome selon `specs-logo.md`.
+
+### Couleurs d’état
+
+- Succès, avertissement, erreur, info : identiques au fichier **`couleurs et polices - themes`** (WCAG AA sur les combinaisons prévues).
+
+---
+
+## 5. Typographie
+
+- **Titres / score / emphase rétro** : `Press Start 2P` (cohérent avec le rendu pixel du hero) ; fallback `Inter`, `Arial`, sans-serif.
+- **Texte courant** (formulaires, descriptions) : `Inter`, sans-serif ; lisible en petites tailles.
+- **Sous-titres type « terminal »** (optionnel, hors canvas) : `VT323` ou monospace système, pour rappeler la ligne CRT sans surcharger.
+
+Règles :
+
+- titres courts, en uppercase quand c’est la convention rétro ;
+- taille minimale lisible sur desktop : **14px** pour le corps ;
+- espacement généreux entre entrées de menu pour faciliter le clic.
+
+---
+
+## 6. Composants et règles UI
 
 ### Boutons
-- Forme rectangulaire simple.
-- Bordure visible (1 a 2 px).
-- Etat hover: inversion ou changement accent.
-- Etat disabled: reduction contraste + curseur interdit.
+
+- forme rectangulaire simple ;
+- bordure visible (1 à 2 px), comme le CTA « JOUER MAINTENANT » du hero ;
+- état hover : inversion ou changement d’accent ;
+- état disabled : contraste réduit + curseur interdit.
 
 ### Cartes et panneaux
-- Fond uni, bordure nette.
-- Radius faible (`4px` max) pour rester retro.
-- Padding constant (8/12/16 selon taille).
+
+- fond uni, bordure nette ;
+- radius faible (**4px** max) pour rester rétro ;
+- padding constant (8 / 12 / 16 selon la taille).
 
 ### Canvas de jeu
-- Ratio 4:3 (reference 800x600).
-- Ligne centrale pointillee.
-- Raquettes et balle monochromes (blanc sur fond noir en theme principal).
 
-## 6. Convention frontend
+- ratio **4:3** (référence **800×600**) ;
+- ligne centrale pointillée ;
+- raquettes et balle monochromes (blanc sur fond noir en thème principal).
 
-- BEM obligatoire pour les classes CSS.
-- CSS local au dossier du composant.
-- Composants independants et reutilisables.
-- Nommage coherent entre dossier, composant et fichier CSS.
+---
 
-## 7. Tokens CSS de reference
+## 7. Convention frontend (projet)
+
+- **BEM** obligatoire pour les classes CSS.
+- CSS local au dossier du composant concerné.
+- Composants indépendants et réutilisables.
+- Nommage cohérent entre dossier, composant et fichier CSS.
+
+---
+
+## 8. Tokens CSS de référence (à aligner progressivement sur le code)
+
+Les valeurs ci-dessous intègrent le **vert logo** ; à synchroniser avec `app/globals.css` / feuilles de composants lors des itérations UI.
 
 ```css
 :root {
@@ -96,6 +134,9 @@ Regles:
   --color-text-main: #ffffff;
   --color-text-muted: #bfbfbf;
   --color-line: #ffffff;
+  /* Accent « marque » (logo AI, cadre hero) */
+  --color-brand-neon: #a2d149;
+  /* Accents interaction (thème existant) */
   --color-accent: #00e5ff;
   --color-accent-2: #00ff85;
   --color-success: #22c55e;
@@ -107,8 +148,21 @@ Regles:
 }
 ```
 
-## 8. Accessibilite minimale
+---
 
-- Contraste texte/fond >= WCAG AA.
-- Focus clavier visible sur tous les elements interactifs.
-- Taille de zone cliquable >= 40x40 px pour les boutons principaux.
+## 9. Accessibilité minimale
+
+- contraste texte / fond ≥ WCAG AA ;
+- focus clavier visible sur tous les éléments interactifs ;
+- zone cliquable ≥ **40×40 px** pour les boutons principaux.
+
+---
+
+## 10. Liens entre documents
+
+| Document | Rôle |
+|----------|------|
+| `spec-app/charte graphique/couleurs et polices - themes` | Palettes complètes, deux thèmes, exemple `:root`. |
+| `spec-app/charte graphique/specs-logo.md` | Règles détaillées logo (versions, clear space). |
+| `assets/img/hero-banner-pong-ai.png` | Référence narrative et visuelle marketing. |
+| `assets/logo/logo-pong-ai.png` / `.ico` | Référence marque compacte et favicon. |

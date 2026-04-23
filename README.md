@@ -40,6 +40,17 @@ Le projet vise une architecture fullstack `Next.js + TypeScript`, avec backend A
 npm install
 ```
 
+### PostgreSQL (Docker, recommandé pour le dev)
+
+1. Copier les variables d’environnement : `cp .env.example .env` (le fichier `.env` n’est pas versionné).
+2. Démarrer la base et appliquer le schéma : **`npm run db:setup`** (recommandé), ou bien `npm run db:up` puis `npm run db:migrate`. La commande `db:up` attend que Postgres soit prêt (`--wait` + healthcheck) pour éviter l’erreur **P1001** si Prisma se lance trop tôt.
+
+PostgreSQL 16 : utilisateur **`leonard`**, mot de passe **`Ellington-42`**, base `pong_ai`, port **5432**.
+
+La ligne `DATABASE_URL` dans `.env.example` correspond à ce conteneur. Si le port **5432** est déjà pris sur ta machine, change `ports` dans `docker-compose.yml` (ex. `5433:5432`) et adapte `DATABASE_URL`.
+
+Commandes utiles : `npm run db:down` (arrêt), `npm run db:logs` (logs). Pour modifier le schéma Prisma ensuite : `npx prisma migrate dev --name description_courte`.
+
 ### Lancer en développement
 
 ```bash

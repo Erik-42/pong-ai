@@ -1,0 +1,27 @@
+# PostgreSQL dédié au développement local (pong-ai).
+# Démarrage : npm run db:up
+# Arrêt      : npm run db:down
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: pong-ai-postgres
+    restart: unless-stopped
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: leonard
+      POSTGRES_PASSWORD: Ellington-42
+      POSTGRES_DB: pong_ai
+    volumes:
+      - pong_ai_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leonard -d pong_ai"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      # Au premier démarrage, l’init du data dir peut prendre un peu de temps.
+      start_period: 45s
+
+volumes:
+  pong_ai_pgdata:
