@@ -1,7 +1,7 @@
 # Roadmap de finition — Pong AI
 
 **Objectif** : livrer un produit jouable de bout en bout en production sur `https://pong-ai.basillecorp.dev`  
-**État actuel** : Phases 0–2 faites (sync, lobby PvP, UX post-match). Prochain : sécu / nettoyage (phase 3).  
+**État actuel** : Phases 0–3 faites (sync, lobby, UX post-match, sécu). Prochain : persistance validée (phase 4).  
 **Dernière mise à jour** : 5 août 2026
 
 ---
@@ -25,7 +25,7 @@ Un utilisateur peut :
 | **0** | Correctifs sync (Pusher + fallback) ✅ | Critique | 0,5–1 j | — |
 | **1** | PvP en ligne (lobby + join) ✅ | Critique | 2–3 j | Phase 0 |
 | **2** | UX match & post-match ✅ | Haute | 1–2 j | Phase 1 |
-| **3** | Sécurité & nettoyage | Haute | 1 j | Phase 1 |
+| **3** | Sécurité & nettoyage ✅ | Haute | 1 j | Phase 1 |
 | **4** | Persistance validée | Moyenne | 0,5–1 j | Phase 1 |
 | **5** | Qualité (tests) | Moyenne | 1–2 j | Phases 0–1 |
 | **6** | Déploiement production | Haute | 1–2 j | Phases 0–4 |
@@ -102,21 +102,21 @@ Le backend sait déjà `join` un siège libre ; il manque le parcours UI + valid
 ## Phase 3 — Sécurité & nettoyage *(haute)*
 
 ### Livrables
-- [ ] Inventaire des routes API : qui peut lire / écrire / supprimer
-- [ ] Protéger `DELETE` games et les writes sensibles ; restreindre GET si besoin métier
-- [ ] Middleware NextAuth optionnel pour pages privées (hors démo)
-- [ ] Retirer **Socket.io** du `package.json` (dépendance morte) **ou** documenter un choix unique (Pusher uniquement pour le MVP)
-- [ ] Nettoyer le fallback physique 100 % locale dans `PongGame` si plus jamais utilisé sans `gameId`
+- [x] Inventaire des routes API (`docs/api-access.md`)
+- [x] Protéger `DELETE` / `finish` (participants) ; lobbies auth ; plus de dump `liveMatches` ; user sans `passwordHash`
+- [x] Middleware NextAuth léger (`/login`, `/register` → `/` si connecté ; `/` reste public)
+- [x] Retirer **Socket.io** ; realtime = Pusher + polling (documenté)
+- [x] Fallback physique locale retiré ; `gameId` obligatoire dans `PongGame`
 
 ### Fichiers
-- `app/api/games/**`
-- `lib/server/session.ts` / `auth.ts`
-- `package.json`
-- éventuellement `middleware.ts`
+- `app/api/games/**`, `app/api/ai/stats/route.ts`
+- `lib/server/games/game-service.ts`
+- `middleware.ts`, `package.json`
+- `components/PongGame/PongGame.tsx`, `docs/api-access.md`
 
 ### Définition de terminé
-- Les actions non authentifiées / non autorisées sont refusées de façon prévisible.
-- Une seule stratégie realtime documentée.
+- [x] Les actions non authentifiées / non autorisées sont refusées de façon prévisible.
+- [x] Une seule stratégie realtime documentée.
 
 ---
 

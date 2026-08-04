@@ -1,17 +1,37 @@
 import { matchStore } from '@/lib/server/game-engine/store'
-import { broadcastMatchUpdate } from '@/lib/server/realtime/pusher-server'
+import {
+  broadcastMatchUpdate,
+  pusherServer,
+} from '@/lib/server/realtime/pusher-server'
 import { persistFinishedMatch } from '@/lib/server/games/persist-match'
 
-/** Boucle serveur : physique + persistance fin de partie + realtime. */
-export async function tickMatch(gameId: string): Promise<void> {
+const BROADCAST_EVERY_N_TICKS = 3 // ~20 fps réseau si ticker à 60
+
+const broadcastCounters = new Map<string, number>()
+
+/** Boucle serveur : physique synchrone ; broadcast / persist hors chemin critique. */
+export function tickMatch(gameId: string): void {
   const live = matchStore.tick(gameId)
   if (!live) {
     return
   }
 
   if (live.status === 'finished') {
-    await persistFinishedMatch(live)
+    void persistFinishedMatch(live)
+    broadcastCounters.delete(gameId)
+    if (pusherServer) {
+      void broadcastMatchUpdate(gameId, { match: live, finished: true })
+    }
+    return
   }
 
-  await broadcastMatchUpdate(gameId, { match: live })
+  if (!pusherServer) {
+    return
+  }
+
+  const n = (broadcastCounters.get(gameId) ?? 0) + 1
+  broadcastCounters.set(gameId, n)
+  if (n % BROADCAST_EVERY_N_TICKS === 0) {
+    void broadcastMatchUpdate(gameId, { match: live })
+  }
 }

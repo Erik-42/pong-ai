@@ -1,14 +1,11 @@
 /**
- * Vitesses type **Pong Atari (1972)** : balle très lente, raquettes calmes.
- * Calibré pour **~60** ticks/s (serveur) ou **~60** images/s (canvas local).
- *
- * Ordre de grandeur : traversée horizontale du terrain (~800 px) en **~15–18 s**
- * à ~60 ticks/s (sensation très proche du Pong borne 1972).
+ * Rythme de jeu rétro mais jouable (60 ticks/s serveur / ~60 fps local).
+ * Traversée horizontale (~800 px) en ~3–4 s.
  */
 export const PONG_PACE = {
-  ballInitialVx: 0.78,
-  ballInitialVy: 0.56,
-  ballServeVx: 0.78,
-  ballServeVy: 0.56,
-  paddleSpeed: 1.55,
+  ballInitialVx: 3.4,
+  ballInitialVy: 2.4,
+  ballServeVx: 3.4,
+  ballServeVy: 2.4,
+  paddleSpeed: 6.2,
 } as const

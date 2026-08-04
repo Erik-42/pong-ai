@@ -50,60 +50,65 @@ export type OpenLobbySummary = {
   sharePath: string
 }
 
-export async function listGames(options?: {
-  openLobbies?: boolean
-}): Promise<
-  ServiceResult<{
-    games: Awaited<ReturnType<typeof prisma.game.findMany>>
-    liveMatches: ReturnType<typeof matchStore.list>
-    lobbies: OpenLobbySummary[]
-  }>
-> {
-  const where =
-    options?.openLobbies === true
-      ? {
-          status: GameStatus.WAITING,
-          mode: GameMode.PLAYER_VS_PLAYER,
-        }
-      : undefined
+const userPublicSelect = { id: true, username: true } as const
 
+function isParticipant(
+  live: MatchRuntimeState | null | undefined,
+  userId: string
+) {
+  if (!live) {
+    return false
+  }
+  return live.left.userId === userId || live.right.userId === userId
+}
+
+function isAiOnlyMatch(live: MatchRuntimeState | null | undefined) {
+  if (!live) {
+    return false
+  }
+  return live.left.kind === 'ai' && live.right.kind === 'ai'
+}
+
+/** Liste des lobbies PvP ouverts (auth requise côté route). */
+export async function listOpenLobbies(): Promise<
+  ServiceResult<{ lobbies: OpenLobbySummary[] }>
+> {
   const games = await prisma.game.findMany({
-    where,
+    where: {
+      status: GameStatus.WAITING,
+      mode: GameMode.PLAYER_VS_PLAYER,
+    },
     take: 50,
     orderBy: { createdAt: 'desc' },
     include: {
-      participants: { include: { user: { select: { id: true, username: true } } } },
+      participants: {
+        include: { user: { select: userPublicSelect } },
+      },
     },
   })
 
-  const lobbies: OpenLobbySummary[] =
-    options?.openLobbies === true
-      ? games.flatMap((game) => {
-          const live = matchStore.get(game.id)
-          const rightFree =
-            live?.status === 'waiting' &&
-            live.right.kind === 'human' &&
-            !live.right.userId
-          if (!rightFree) {
-            return []
-          }
-          const left = game.participants.find((p) => p.side === PlayerSide.LEFT)
-          return [
-            {
-              id: game.id,
-              hostUsername: left?.user?.username ?? null,
-              hostUserId: left?.userId ?? live.left.userId ?? null,
-              createdAt: game.createdAt,
-              sharePath: `/?gameId=${game.id}`,
-            },
-          ]
-        })
-      : []
+  const lobbies: OpenLobbySummary[] = games.flatMap((game) => {
+    const live = matchStore.get(game.id)
+    const rightFree =
+      live?.status === 'waiting' &&
+      live.right.kind === 'human' &&
+      !live.right.userId
+    if (!rightFree) {
+      return []
+    }
+    const left = game.participants.find((p) => p.side === PlayerSide.LEFT)
+    return [
+      {
+        id: game.id,
+        hostUsername: left?.user?.username ?? null,
+        hostUserId: left?.userId ?? live.left.userId ?? null,
+        createdAt: game.createdAt,
+        sharePath: `/?gameId=${game.id}`,
+      },
+    ]
+  })
 
-  return {
-    ok: true,
-    data: { games, liveMatches: matchStore.list(), lobbies },
-  }
+  return { ok: true, data: { lobbies } }
 }
 
 export async function createGame(
@@ -197,7 +202,9 @@ export async function getGameById(
   const game = await prisma.game.findUnique({
     where: { id: gameId },
     include: {
-      participants: { include: { user: true } },
+      participants: {
+        include: { user: { select: userPublicSelect } },
+      },
     },
   })
 
@@ -313,6 +320,14 @@ export async function updateGame(
     if (liveMatch.status !== 'finished') {
       return err(400, 'La partie n’est pas terminée côté serveur.')
     }
+    if (!isAiOnlyMatch(liveMatch)) {
+      if (!userId) {
+        return err(401, 'Connexion requise pour finaliser la partie.')
+      }
+      if (!isParticipant(liveMatch, userId)) {
+        return err(403, 'Seul un participant peut finaliser cette partie.')
+      }
+    }
 
     await persistFinishedMatch(liveMatch)
   }
@@ -331,19 +346,39 @@ export async function updateGame(
 }
 
 export async function deleteGame(
-  gameId: string
+  gameId: string,
+  userId: string | undefined
 ): Promise<ServiceResult<{ message: string }>> {
-  const hadStore = matchStore.remove(gameId)
-  let hadDb = false
-  try {
-    await prisma.game.delete({ where: { id: gameId } })
-    hadDb = true
-  } catch {
-    // enregistrement absent ou déjà supprimé
+  const live = matchStore.get(gameId)
+  const game = await prisma.game.findUnique({
+    where: { id: gameId },
+    include: { participants: true },
+  })
+
+  if (!live && !game) {
+    return err(404, 'Partie introuvable.')
   }
 
-  if (!hadStore && !hadDb) {
-    return err(404, 'Partie introuvable.')
+  const aiOnly =
+    isAiOnlyMatch(live) ||
+    (game?.mode === GameMode.AI_AUTO || game?.mode === GameMode.AI_VS_AI)
+
+  if (!aiOnly) {
+    if (!userId) {
+      return err(401, 'Connexion requise pour supprimer une partie.')
+    }
+    const inLive = isParticipant(live, userId)
+    const inDb = game?.participants.some((p) => p.userId === userId) ?? false
+    if (!inLive && !inDb) {
+      return err(403, 'Seul un participant peut supprimer cette partie.')
+    }
+  }
+
+  matchStore.remove(gameId)
+  try {
+    await prisma.game.delete({ where: { id: gameId } })
+  } catch {
+    // déjà absent en base
   }
 
   return { ok: true, data: { message: 'Partie supprimée.' } }

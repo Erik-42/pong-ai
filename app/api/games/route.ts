@@ -3,20 +3,42 @@ import { ensureMatchTickerStarted } from '@/lib/server/game-engine/auto-tick'
 import { getAuthSession } from '@/lib/server/session'
 import {
   createGame,
-  listGames,
+  listOpenLobbies,
 } from '@/lib/server/games/game-service'
 
 export const dynamic = 'force-dynamic'
 
 ensureMatchTickerStarted()
 
+/**
+ * GET /api/games?openLobbies=1 — lobbies PvP (auth requise).
+ * Sans query : 400 (pas de dump global des matchs live).
+ */
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const openLobbies =
     searchParams.get('openLobbies') === '1' ||
     searchParams.get('lobbies') === '1'
 
-  const result = await listGames({ openLobbies })
+  if (!openLobbies) {
+    return NextResponse.json(
+      {
+        error:
+          'Précise openLobbies=1 pour lister les lobbies, ou GET /api/games/[id] pour une partie.',
+      },
+      { status: 400 }
+    )
+  }
+
+  const session = await getAuthSession()
+  if (!session?.user?.id) {
+    return NextResponse.json(
+      { error: 'Connexion requise pour voir les lobbies.' },
+      { status: 401 }
+    )
+  }
+
+  const result = await listOpenLobbies()
   if (!result.ok) {
     return NextResponse.json(
       { error: result.message },
@@ -24,11 +46,7 @@ export async function GET(request: Request) {
     )
   }
 
-  return NextResponse.json({
-    games: result.data.games,
-    liveMatches: result.data.liveMatches,
-    lobbies: result.data.lobbies,
-  })
+  return NextResponse.json({ lobbies: result.data.lobbies })
 }
 
 export async function POST(request: Request) {

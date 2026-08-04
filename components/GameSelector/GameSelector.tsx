@@ -351,18 +351,20 @@ export default function GameSelector() {
 
     return (
       <div className="game-selector">
-        {demoRestartPending ? (
+        {demoRestartPending || !activeGameId ? (
           <div className="game-selector__demo-restart-panel">
             <button type="button" className="game-selector__button" onClick={handleBack}>
               Retour au menu
             </button>
             <p className="game-selector__demo-restart" role="status">
-              Relance de la démo…
+              {demoRestartPending
+                ? 'Relance de la démo…'
+                : 'Préparation de la partie…'}
             </p>
           </div>
         ) : (
           <PongGame
-            key={activeGameId ?? 'pending'}
+            key={activeGameId}
             gameId={activeGameId}
             userId={session?.user?.id}
             apiMode={gameMode}
@@ -371,7 +373,13 @@ export default function GameSelector() {
             player2AI={resolvedP2}
             onGameEnd={handleBack}
             onMatchFinished={handleMatchFinished}
-            onRestartDemo={gameMode === 'ai-auto' ? handleRestartDemo : undefined}
+            onRestartDemo={
+              gameMode === 'ai-auto'
+                ? () => {
+                    void handleRestartDemo()
+                  }
+                : undefined
+            }
           />
         )}
       </div>

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { getPusherClient } from '@/lib/realtime/pusher-client'
 import {
@@ -13,22 +13,38 @@ type StateUpdatePayload = {
   finished?: boolean
 }
 
-const POLL_INTERVAL_MS = 120
+/** ~20 fps réseau : l’extrapolation client fluidifie à 60 fps. */
+const POLL_INTERVAL_MS = 50
+
+function uiSignature(match: MatchRuntimeState) {
+  return [
+    match.status,
+    match.score.left,
+    match.score.right,
+    match.winner ?? '',
+    match.left.userId ?? '',
+    match.right.userId ?? '',
+  ].join('|')
+}
 
 /**
  * Synchronise l’état du match avec le serveur.
- * Pusher si dispo + snapshot HTTP initial ; polling ~120 ms en filet
- * (Pusher absent ou déconnecté).
+ * Le ref `liveRef` est mis à jour à chaque snapshot (pour le canvas).
+ * React state ne change que pour l’UI (status / score / erreur).
  */
 export function useLiveMatch(gameId: string | null) {
+  const liveRef = useRef<MatchRuntimeState | null>(null)
   const [match, setMatch] = useState<MatchRuntimeState | null>(null)
   const [transport, setTransport] = useState<'pusher' | 'polling'>('polling')
   const [loadError, setLoadError] = useState<string | null>(null)
+  const lastUiSig = useRef<string>('')
 
   useEffect(() => {
     if (!gameId) {
+      liveRef.current = null
       setMatch(null)
       setLoadError(null)
+      lastUiSig.current = ''
       return
     }
 
@@ -36,14 +52,24 @@ export function useLiveMatch(gameId: string | null) {
     let pollingStopped = false
     let pollIntervalId: number | null = null
     let consecutiveFailures = 0
+    let inFlight = false
+
+    const commitMatch = (next: MatchRuntimeState) => {
+      liveRef.current = next
+      const sig = uiSignature(next)
+      if (sig !== lastUiSig.current) {
+        lastUiSig.current = sig
+        setMatch(next)
+      }
+      setLoadError(null)
+    }
 
     const applyPayload = (payload: StateUpdatePayload) => {
       if (cancelled || !payload.match) {
         return
       }
       consecutiveFailures = 0
-      setMatch(payload.match)
-      setLoadError(null)
+      commitMatch(payload.match)
     }
 
     const stopPolling = () => {
@@ -62,15 +88,19 @@ export function useLiveMatch(gameId: string | null) {
     }
 
     const fetchMatch = async () => {
-      if (pollingStopped || cancelled) {
+      if (pollingStopped || cancelled || inFlight) {
         return
       }
+      inFlight = true
       try {
-        const res = await fetch(`/api/games/${gameId}`)
+        const res = await fetch(`/api/games/${gameId}`, {
+          cache: 'no-store',
+        })
         if (res.status === 404) {
           pollingStopped = true
           stopPolling()
           if (!cancelled) {
+            liveRef.current = null
             setMatch(null)
             setLoadError(
               'Partie introuvable (supprimée ou expirée). Reviens au menu ou relance la démo.'
@@ -89,8 +119,7 @@ export function useLiveMatch(gameId: string | null) {
         }
         consecutiveFailures = 0
         if (data.liveMatch) {
-          setMatch(data.liveMatch)
-          setLoadError(null)
+          commitMatch(data.liveMatch)
         } else {
           setLoadError(
             'Partie live introuvable. Redémarre le serveur de dev ou crée une nouvelle partie.'
@@ -98,11 +127,13 @@ export function useLiveMatch(gameId: string | null) {
         }
       } catch {
         consecutiveFailures += 1
-        if (!cancelled && consecutiveFailures >= 3) {
+        if (!cancelled && consecutiveFailures >= 5) {
           setLoadError(
             'Impossible de synchroniser la partie (réseau ou serveur indisponible).'
           )
         }
+      } finally {
+        inFlight = false
       }
     }
 
@@ -113,7 +144,6 @@ export function useLiveMatch(gameId: string | null) {
       null
     let pusherHandler: ((payload: StateUpdatePayload) => void) | null = null
 
-    // Snapshot HTTP immédiat (obligatoire même avec Pusher).
     void fetchMatch()
 
     if (client) {
@@ -122,7 +152,6 @@ export function useLiveMatch(gameId: string | null) {
       pusherHandler = (payload: StateUpdatePayload) => {
         applyPayload(payload)
         setTransport('pusher')
-        // Pusher OK : on peut relâcher le polling agressif.
         stopPolling()
       }
       channel.bind(MATCH_STATE_EVENT, pusherHandler)
@@ -140,7 +169,6 @@ export function useLiveMatch(gameId: string | null) {
           void fetchMatch()
           return
         }
-        // disconnected / unavailable / failed → filet polling
         if (
           states.current === 'disconnected' ||
           states.current === 'unavailable' ||
@@ -155,7 +183,6 @@ export function useLiveMatch(gameId: string | null) {
         client.connection.unbind('state_change', onConnectionState)
       }
 
-      // Si déjà connecté, on reste en Pusher ; sinon filet polling tout de suite.
       if (client.connection.state !== 'connected') {
         startPolling()
       }
@@ -176,5 +203,5 @@ export function useLiveMatch(gameId: string | null) {
     }
   }, [gameId])
 
-  return { match, transport, loadError }
+  return { match, liveRef, transport, loadError }
 }

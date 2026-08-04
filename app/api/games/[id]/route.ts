@@ -11,6 +11,7 @@ export const dynamic = 'force-dynamic'
 
 ensureMatchTickerStarted()
 
+/** Snapshot live : id opaque (UUID) ; pas de passwordHash dans la réponse. */
 export async function GET(
   _request: Request,
   { params }: { params: { id: string } }
@@ -61,7 +62,8 @@ export async function DELETE(
   _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const result = await deleteGame(params.id)
+  const session = await getAuthSession()
+  const result = await deleteGame(params.id, session?.user?.id)
   if (!result.ok) {
     return NextResponse.json(
       { error: result.message },

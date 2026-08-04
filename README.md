@@ -87,7 +87,7 @@ Puis ouvrir [http://localhost:3000](http://localhost:3000).
 
 - **Frontend** : `Next.js` (App Router), React, TypeScript.
 - **Backend** : API routes Next.js (même processus Node en prod avec `next start`).
-- **Realtime** : WebSocket ou service managé (ex. Pusher) pour synchroniser les parties — le déploiement **prod** sur VPS permet un serveur long-running adapté au multijoueur.
+- **Realtime** : **Pusher** (optionnel) + **polling HTTP** en filet. Socket.io n’est pas utilisé. Voir `docs/api-access.md`.
 - **Données** : Prisma + PostgreSQL (persistences utilisateurs/matchs/scores).
 - **Styles** : CSS par composant avec convention BEM.
 - **IA** : registre de comportements IA côté moteur de jeu.

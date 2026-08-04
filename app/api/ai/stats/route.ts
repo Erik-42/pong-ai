@@ -18,6 +18,7 @@ const defaultStats: AIStats = {
   perfect: { wins: 0, losses: 0 },
 }
 
+/** Stats agrégées publiques (pas de données personnelles). */
 export async function GET() {
   const games = await prisma.game.findMany({
     where: { status: 'FINISHED' },
@@ -51,23 +52,3 @@ export async function GET() {
 
   return NextResponse.json({ stats })
 }
-
-export async function POST(request: Request) {
-  try {
-    const body = await request.json()
-    const { winner, loser } = body
-
-    return NextResponse.json(
-      {
-        message:
-          'Les statistiques IA sont calculées automatiquement depuis les matchs terminés.',
-        winner,
-        loser,
-      },
-      { status: 200 }
-    )
-  } catch (error) {
-    return NextResponse.json({ error: 'Invalid request' }, { status: 400 })
-  }
-}
-

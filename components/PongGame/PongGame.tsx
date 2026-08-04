@@ -2,15 +2,14 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './PongGame.css'
-import { AIController } from '@/lib/ai-controller'
-import { PONG_PACE } from '@/lib/game-pace'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch'
 import MatchStatus from '@/components/MatchStatus/MatchStatus'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 
 interface PongGameProps {
-  gameId: string | null
+  /** Toujours fourni : la physique locale sans gameId a été retirée. */
+  gameId: string
   userId?: string | null
   apiMode: PongApiMode
   mode: 'player-vs-player' | 'player-vs-ai' | 'ai-vs-ai'
@@ -168,7 +167,6 @@ function drawServerFrame(
   )
 
   if (live.status === 'waiting') {
-    // Overlay léger : le panneau MatchStatus porte le message principal.
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
     ctx.fillRect(0, 0, w, h)
   }
@@ -180,17 +178,85 @@ function drawServerFrame(
     ctx.font = '36px monospace'
     ctx.fillText('PAUSE', w / 2, h / 2)
   }
+}
 
-  // Fin de partie : pas d’overlay lourd — l’écran MatchResult prend le relais.
+const TICK_MS = 1000 / 60
+
+/**
+ * Extrapolation légère entre deux snapshots serveur + prédiction raquette locale.
+ */
+function smoothLiveState(
+  live: MatchRuntimeState,
+  opts: {
+    now: number
+    humanSide: 'left' | 'right' | null
+    soloHuman: boolean
+    keys: { w: boolean; s: boolean; up: boolean; down: boolean }
+  }
+): MatchRuntimeState {
+  const elapsed = Math.max(0, opts.now - live.updatedAt)
+  const frames = Math.min(elapsed / TICK_MS, 5)
+
+  const paddles = {
+    left: { ...live.paddles.left },
+    right: { ...live.paddles.right },
+  }
+
+  if (opts.humanSide) {
+    const { up, down } = readInputForSide(
+      opts.humanSide,
+      opts.keys,
+      opts.soloHuman
+    )
+    const paddle = paddles[opts.humanSide]
+    let delta = 0
+    if (up) {
+      delta = -paddle.speed * frames
+    } else if (down) {
+      delta = paddle.speed * frames
+    }
+    paddle.y = Math.max(
+      0,
+      Math.min(live.height - paddle.height, paddle.y + delta)
+    )
+  }
+
+  if (live.status !== 'playing') {
+    return {
+      ...live,
+      paddles,
+    }
+  }
+
+  let ballX = live.ball.x + live.ball.vx * frames
+  let ballY = live.ball.y + live.ball.vy * frames
+  let vy = live.ball.vy
+
+  // Rebonds haut/bas approximatifs pour éviter que la balle « sorte » visuellement.
+  if (ballY < live.ball.radius) {
+    ballY = live.ball.radius
+    vy = Math.abs(vy)
+  } else if (ballY > live.height - live.ball.radius) {
+    ballY = live.height - live.ball.radius
+    vy = -Math.abs(vy)
+  }
+
+  return {
+    ...live,
+    ball: {
+      ...live.ball,
+      x: ballX,
+      y: ballY,
+      vy,
+    },
+    paddles,
+  }
 }
 
 export default function PongGame({
   gameId,
   userId,
   apiMode,
-  mode,
-  player1AI = 'player',
-  player2AI = 'ai',
   onGameEnd,
   onMatchFinished,
   onRestartDemo,
@@ -206,31 +272,31 @@ export default function PongGame({
   const finishSentRef = useRef(false)
   const hadMatchRef = useRef(false)
 
-  const { match, transport, loadError } = useLiveMatch(gameId)
-  const latestMatch = useRef<MatchRuntimeState | null>(null)
-  latestMatch.current = match
+  const { match, liveRef, transport, loadError } = useLiveMatch(gameId)
+  const humanSideRef = useRef<'left' | 'right' | null>(null)
+  const soloHumanRef = useRef(false)
 
   const humanSide = useMemo(
-    () => resolveHumanSide(match, userId),
+    () => resolveHumanSide(match ?? liveRef.current, userId),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [match, userId]
   )
 
   const soloHuman = useMemo(() => {
-    if (!match) {
+    const src = match ?? liveRef.current
+    if (!src) {
       return false
     }
     const humans =
-      (match.left.kind === 'human' ? 1 : 0) + (match.right.kind === 'human' ? 1 : 0)
+      (src.left.kind === 'human' ? 1 : 0) + (src.right.kind === 'human' ? 1 : 0)
     return humans === 1
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [match])
 
-  const authoritative = Boolean(gameId)
+  humanSideRef.current = humanSide
+  soloHumanRef.current = soloHuman
 
   useEffect(() => {
-    if (!authoritative || !gameId) {
-      return
-    }
-
     const canvas = canvasRef.current
     if (!canvas) {
       return
@@ -245,9 +311,15 @@ export default function PongGame({
 
     let raf = 0
     const loop = () => {
-      const live = latestMatch.current
-      if (live) {
-        drawServerFrame(ctx, canvas, live, isPausedRef.current)
+      const snap = liveRef.current
+      if (snap) {
+        const smoothed = smoothLiveState(snap, {
+          now: Date.now(),
+          humanSide: humanSideRef.current,
+          soloHuman: soloHumanRef.current,
+          keys: keysRef.current,
+        })
+        drawServerFrame(ctx, canvas, smoothed, isPausedRef.current)
       } else {
         ctx.fillStyle = '#000'
         ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -261,15 +333,28 @@ export default function PongGame({
     raf = requestAnimationFrame(loop)
 
     return () => cancelAnimationFrame(raf)
-  }, [authoritative, gameId])
+    // liveRef est stable (ref) — ne pas le mettre dans les deps
+  }, [gameId])
 
   useEffect(() => {
-    if (!authoritative || !gameId || !humanSide) {
+    if (!humanSide) {
       return
     }
+    let last = { up: false, down: false }
+    let lastSentAt = 0
+    const HEARTBEAT_MS = 200
+
     const id = window.setInterval(() => {
       const side = humanSide
       const { up, down } = readInputForSide(side, keysRef.current, soloHuman)
+      const changed = up !== last.up || down !== last.down
+      const held = up || down
+      const dueHeartbeat = held && Date.now() - lastSentAt >= HEARTBEAT_MS
+      if (!changed && !dueHeartbeat) {
+        return
+      }
+      last = { up, down }
+      lastSentAt = Date.now()
       void fetch(`/api/games/${gameId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -277,10 +362,10 @@ export default function PongGame({
       })
     }, 45)
     return () => window.clearInterval(id)
-  }, [authoritative, gameId, humanSide, soloHuman])
+  }, [gameId, humanSide, soloHuman])
 
   useEffect(() => {
-    if (!authoritative || !gameId || !match || match.status !== 'finished') {
+    if (!match || match.status !== 'finished') {
       return
     }
     if (finishSentRef.current) {
@@ -301,7 +386,7 @@ export default function PongGame({
         match.right.username
       ),
     })
-  }, [authoritative, gameId, match, onMatchFinished, apiMode])
+  }, [gameId, match, onMatchFinished, apiMode])
 
   useEffect(() => {
     finishSentRef.current = false
@@ -309,275 +394,6 @@ export default function PongGame({
   }, [gameId])
 
   useEffect(() => {
-    if (authoritative) {
-      return
-    }
-
-    const canvas = canvasRef.current
-    if (!canvas) {
-      return
-    }
-    const ctx = canvas.getContext('2d')
-    if (!ctx) {
-      return
-    }
-
-    canvas.width = 800
-    canvas.height = 600
-
-    const gameState = {
-      ball: {
-        x: canvas.width / 2,
-        y: canvas.height / 2,
-        dx: Math.random() > 0.5 ? PONG_PACE.ballInitialVx : -PONG_PACE.ballInitialVx,
-        dy: Math.random() > 0.5 ? PONG_PACE.ballInitialVy : -PONG_PACE.ballInitialVy,
-        radius: 8,
-        speed: PONG_PACE.ballInitialVx,
-      },
-      paddle1: {
-        x: 10,
-        y: canvas.height / 2 - 50,
-        width: 10,
-        height: 100,
-        dy: 0,
-      },
-      paddle2: {
-        x: canvas.width - 20,
-        y: canvas.height / 2 - 50,
-        width: 10,
-        height: 100,
-        dy: 0,
-      },
-    }
-
-    const scoreRef = { player1: 0, player2: 0 }
-    const aiController = new AIController()
-    const hasFinishedRef = { current: false }
-    const localStartedAt = Date.now()
-
-    const emitLocalFinish = (winner: 'left' | 'right') => {
-      onMatchFinished?.({
-        gameId: null,
-        mode: apiMode,
-        scoreLeft: scoreRef.player1,
-        scoreRight: scoreRef.player2,
-        winner,
-        durationMs: Math.max(0, Date.now() - localStartedAt),
-        leftLabel: sideLabel(
-          player1AI === 'player' ? 'human' : 'ai',
-          player1AI === 'player' ? undefined : player1AI
-        ),
-        rightLabel: sideLabel(
-          player2AI === 'player' ? 'human' : 'ai',
-          player2AI === 'player' ? undefined : player2AI
-        ),
-      })
-    }
-
-    const resetBall = (toward: 1 | -1) => {
-      gameState.ball.x = canvas.width / 2
-      gameState.ball.y = canvas.height / 2
-      gameState.ball.dx = toward * PONG_PACE.ballServeVx
-      gameState.ball.dy =
-        Math.random() > 0.5 ? PONG_PACE.ballServeVy : -PONG_PACE.ballServeVy
-    }
-
-    const checkCollision = () => {
-      if (
-        gameState.ball.y - gameState.ball.radius <= 0 ||
-        gameState.ball.y + gameState.ball.radius >= canvas.height
-      ) {
-        gameState.ball.dy = -gameState.ball.dy
-      }
-      if (
-        gameState.ball.x - gameState.ball.radius <=
-          gameState.paddle1.x + gameState.paddle1.width &&
-        gameState.ball.x > gameState.paddle1.x &&
-        gameState.ball.y >= gameState.paddle1.y &&
-        gameState.ball.y <= gameState.paddle1.y + gameState.paddle1.height
-      ) {
-        gameState.ball.dx = -gameState.ball.dx
-      }
-      if (
-        gameState.ball.x + gameState.ball.radius >= gameState.paddle2.x &&
-        gameState.ball.x < gameState.paddle2.x + gameState.paddle2.width &&
-        gameState.ball.y >= gameState.paddle2.y &&
-        gameState.ball.y <= gameState.paddle2.y + gameState.paddle2.height
-      ) {
-        gameState.ball.dx = -gameState.ball.dx
-      }
-      if (gameState.ball.x < 0) {
-        scoreRef.player2 += 1
-        if (!hasFinishedRef.current && scoreRef.player2 >= 7) {
-          hasFinishedRef.current = true
-          emitLocalFinish('right')
-        }
-        resetBall(-1)
-      }
-      if (gameState.ball.x > canvas.width) {
-        scoreRef.player1 += 1
-        if (!hasFinishedRef.current && scoreRef.player1 >= 7) {
-          hasFinishedRef.current = true
-          emitLocalFinish('left')
-        }
-        resetBall(1)
-      }
-    }
-
-    const updateAI = () => {
-      if (player1AI !== 'player') {
-        gameState.paddle1.dy = aiController.getMove(
-          player1AI,
-          gameState.ball,
-          gameState.paddle1,
-          canvas.height
-        )
-      }
-      if (player2AI !== 'player') {
-        gameState.paddle2.dy = aiController.getMove(
-          player2AI,
-          gameState.ball,
-          gameState.paddle2,
-          canvas.height
-        )
-      }
-    }
-
-    const update = () => {
-      if (isPausedRef.current) {
-        return
-      }
-      const step = PONG_PACE.paddleSpeed
-      const solo =
-        (player1AI === 'player' ? 1 : 0) + (player2AI === 'player' ? 1 : 0) === 1
-      const leftInput = readInputForSide('left', keysRef.current, solo && player1AI === 'player')
-      const rightInput = readInputForSide('right', keysRef.current, solo && player2AI === 'player')
-
-      if (player1AI === 'player') {
-        if (leftInput.up && gameState.paddle1.y > 0) {
-          gameState.paddle1.dy = -step
-        } else if (
-          leftInput.down &&
-          gameState.paddle1.y < canvas.height - gameState.paddle1.height
-        ) {
-          gameState.paddle1.dy = step
-        } else {
-          gameState.paddle1.dy = 0
-        }
-      }
-      if (player2AI === 'player') {
-        if (rightInput.up && gameState.paddle2.y > 0) {
-          gameState.paddle2.dy = -step
-        } else if (
-          rightInput.down &&
-          gameState.paddle2.y < canvas.height - gameState.paddle2.height
-        ) {
-          gameState.paddle2.dy = step
-        } else {
-          gameState.paddle2.dy = 0
-        }
-      }
-      updateAI()
-      gameState.paddle1.y += gameState.paddle1.dy
-      gameState.paddle2.y += gameState.paddle2.dy
-      gameState.paddle1.y = Math.max(
-        0,
-        Math.min(canvas.height - gameState.paddle1.height, gameState.paddle1.y)
-      )
-      gameState.paddle2.y = Math.max(
-        0,
-        Math.min(canvas.height - gameState.paddle2.height, gameState.paddle2.y)
-      )
-      gameState.ball.x += gameState.ball.dx
-      gameState.ball.y += gameState.ball.dy
-      checkCollision()
-    }
-
-    const draw = () => {
-      ctx.fillStyle = '#000'
-      ctx.fillRect(0, 0, canvas.width, canvas.height)
-      ctx.strokeStyle = '#fff'
-      ctx.setLineDash([5, 5])
-      ctx.beginPath()
-      ctx.moveTo(canvas.width / 2, 0)
-      ctx.lineTo(canvas.width / 2, canvas.height)
-      ctx.stroke()
-      ctx.setLineDash([])
-      ctx.fillStyle = '#fff'
-      ctx.fillRect(
-        gameState.paddle1.x,
-        gameState.paddle1.y,
-        gameState.paddle1.width,
-        gameState.paddle1.height
-      )
-      ctx.fillRect(
-        gameState.paddle2.x,
-        gameState.paddle2.y,
-        gameState.paddle2.width,
-        gameState.paddle2.height
-      )
-      ctx.beginPath()
-      ctx.arc(
-        gameState.ball.x,
-        gameState.ball.y,
-        gameState.ball.radius,
-        0,
-        Math.PI * 2
-      )
-      ctx.fill()
-      ctx.font = '48px monospace'
-      ctx.textAlign = 'center'
-      ctx.fillText(
-        `${scoreRef.player1}     ${scoreRef.player2}`,
-        canvas.width / 2,
-        50
-      )
-      if (isPausedRef.current) {
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'
-        ctx.fillRect(0, 0, canvas.width, canvas.height)
-        ctx.fillStyle = '#fff'
-        ctx.font = '36px monospace'
-        ctx.fillText('PAUSE', canvas.width / 2, canvas.height / 2)
-      }
-    }
-
-    let raf = 0
-    const loop = () => {
-      update()
-      draw()
-      raf = requestAnimationFrame(loop)
-    }
-    raf = requestAnimationFrame(loop)
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (applyKeyEvent(keysRef.current, e, true)) {
-        e.preventDefault()
-        return
-      }
-      if (e.key === ' ' || e.code === 'Space') {
-        e.preventDefault()
-        setIsPaused((p) => !p)
-      }
-    }
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      applyKeyEvent(keysRef.current, e, false)
-    }
-
-    window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('keyup', handleKeyUp)
-
-    return () => {
-      cancelAnimationFrame(raf)
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('keyup', handleKeyUp)
-    }
-  }, [authoritative, mode, player1AI, player2AI, onMatchFinished, apiMode])
-
-  useEffect(() => {
-    if (!authoritative) {
-      return
-    }
     const handleKeyDown = (e: KeyboardEvent) => {
       if (applyKeyEvent(keysRef.current, e, true)) {
         e.preventDefault()
@@ -597,10 +413,10 @@ export default function PongGame({
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
     }
-  }, [authoritative])
+  }, [])
 
   const transportLabel =
-    !authoritative ? 'local' : transport === 'pusher' ? 'temps réel (Pusher)' : 'polling (~8 fps)'
+    transport === 'pusher' ? 'temps réel (Pusher)' : 'sync (~20 fps + smooth)'
 
   const handleRestartDemoClick = () => {
     if (!onRestartDemo || demoRestarting) {
@@ -611,7 +427,7 @@ export default function PongGame({
   }
 
   const handleCopyShareLink = async () => {
-    if (!gameId || typeof window === 'undefined') {
+    if (typeof window === 'undefined') {
       return
     }
     const url = `${window.location.origin}/?gameId=${encodeURIComponent(gameId)}`
@@ -625,16 +441,14 @@ export default function PongGame({
   }
 
   const isWaitingForOpponent = Boolean(
-    authoritative && match?.status === 'waiting' && apiMode === 'player-vs-player'
+    match?.status === 'waiting' && apiMode === 'player-vs-player'
   )
-  const isLoadingMatch = Boolean(authoritative && !match && !loadError)
+  const isLoadingMatch = Boolean(!match && !loadError)
   if (match) {
     hadMatchRef.current = true
   }
-  const isDisconnected = Boolean(
-    authoritative && loadError && hadMatchRef.current && !match
-  )
-  const showErrorPanel = Boolean(authoritative && loadError && !isDisconnected)
+  const isDisconnected = Boolean(loadError && hadMatchRef.current && !match)
+  const showErrorPanel = Boolean(loadError && !isDisconnected)
 
   return (
     <div className="pong-game">
@@ -657,11 +471,9 @@ export default function PongGame({
         <div className="pong-game__meta">
           <span className="pong-game__badge">{transportLabel}</span>
           <span className="pong-game__badge pong-game__badge--dim">{apiMode}</span>
-          {gameId ? (
-            <span className="pong-game__badge pong-game__badge--dim">
-              id {gameId.slice(0, 8)}…
-            </span>
-          ) : null}
+          <span className="pong-game__badge pong-game__badge--dim">
+            id {gameId.slice(0, 8)}…
+          </span>
         </div>
         <div className="pong-game__controls">
           <p>
@@ -673,7 +485,7 @@ export default function PongGame({
                   ? 'Contrôles : ↑/↓ — Espace = pause (affichage).'
                   : 'Contrôles : W/S (gauche), ↑/↓ (droite), Espace = pause (affichage).'}
           </p>
-          {authoritative && humanSide ? (
+          {humanSide ? (
             <p className="pong-game__hint">
               Tu joues côté : {humanSide === 'left' ? 'gauche' : 'droite'}
             </p>
