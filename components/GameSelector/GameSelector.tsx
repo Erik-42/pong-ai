@@ -2,13 +2,15 @@
 
 import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import Lobby from '@/components/Lobby/Lobby'
 import PongGame from '@/components/PongGame/PongGame'
 import type { PongApiMode } from '@/types/pong-ui'
 import Stats from '@/components/Stats/Stats'
 import './GameSelector.css'
 
 type GameMode = PongApiMode
+type Screen = 'menu' | 'lobby' | 'game'
 
 interface AIOption {
   id: string
@@ -40,8 +42,22 @@ function mapModeToPongProps(mode: GameMode) {
   return { mode: 'player-vs-player' as const, player1AI: undefined, player2AI: undefined }
 }
 
+function clearGameIdFromUrl() {
+  if (typeof window === 'undefined') {
+    return
+  }
+  const url = new URL(window.location.href)
+  if (!url.searchParams.has('gameId')) {
+    return
+  }
+  url.searchParams.delete('gameId')
+  const next = `${url.pathname}${url.search}${url.hash}`
+  window.history.replaceState({}, '', next)
+}
+
 export default function GameSelector() {
   const { data: session, status } = useSession()
+  const [screen, setScreen] = useState<Screen>('menu')
   const [gameMode, setGameMode] = useState<GameMode | null>(null)
   const [player1AI, setPlayer1AI] = useState<string>('player')
   const [player2AI, setPlayer2AI] = useState<string>('player')
@@ -54,6 +70,7 @@ export default function GameSelector() {
   const [activeGameId, setActiveGameId] = useState<string | null>(null)
   const [demoRestartPending, setDemoRestartPending] = useState(false)
   const [menuError, setMenuError] = useState<string | null>(null)
+  const deepLinkHandled = useRef(false)
 
   const fetchLeaderboard = useCallback(async () => {
     const response = await fetch('/api/leaderboard')
@@ -69,7 +86,21 @@ export default function GameSelector() {
     setResults(data.results ?? [])
   }, [session?.user?.id])
 
+  const enterPvpMatch = useCallback((gameId: string) => {
+    setMenuError(null)
+    setActiveGameId(gameId)
+    setGameMode('player-vs-player')
+    setScreen('game')
+    clearGameIdFromUrl()
+  }, [])
+
   const handleStartGame = async (mode: GameMode) => {
+    if (mode === 'player-vs-player') {
+      setMenuError(null)
+      setScreen('lobby')
+      return
+    }
+
     setMenuError(null)
     const body =
       mode === 'ai-auto'
@@ -95,6 +126,7 @@ export default function GameSelector() {
 
     setActiveGameId(errJson.game?.id ?? null)
     setGameMode(mode)
+    setScreen('game')
   }
 
   const handleBack = () => {
@@ -102,6 +134,8 @@ export default function GameSelector() {
     setActiveGameId(null)
     setDemoRestartPending(false)
     setMenuError(null)
+    setScreen('menu')
+    clearGameIdFromUrl()
   }
 
   const handleRestartDemo = useCallback(async () => {
@@ -144,7 +178,62 @@ export default function GameSelector() {
     [activeGameId, fetchLeaderboard, fetchResults]
   )
 
-  if (gameMode) {
+  useEffect(() => {
+    if (status === 'loading' || deepLinkHandled.current) {
+      return
+    }
+    if (typeof window === 'undefined') {
+      return
+    }
+
+    const params = new URLSearchParams(window.location.search)
+    const gameId = params.get('gameId')?.trim()
+    if (!gameId) {
+      return
+    }
+
+    if (status !== 'authenticated') {
+      setMenuError('Connecte-toi pour rejoindre cette partie PvP.')
+      return
+    }
+
+    deepLinkHandled.current = true
+
+    const joinFromLink = async () => {
+      setMenuError(null)
+      try {
+        const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'join', side: 'right' }),
+        })
+        const data = (await res.json()) as { error?: string }
+        if (!res.ok) {
+          setMenuError(data.error ?? 'Impossible de rejoindre via le lien.')
+          deepLinkHandled.current = false
+          return
+        }
+        enterPvpMatch(gameId)
+      } catch {
+        setMenuError('Impossible de rejoindre via le lien.')
+        deepLinkHandled.current = false
+      }
+    }
+
+    void joinFromLink()
+  }, [status, enterPvpMatch])
+
+  if (screen === 'lobby') {
+    return (
+      <Lobby
+        currentUserId={session?.user?.id}
+        onBack={handleBack}
+        onEnterMatch={enterPvpMatch}
+      />
+    )
+  }
+
+  if (screen === 'game' && gameMode) {
     const { mode: pongMode, player1AI: p1, player2AI: p2 } = mapModeToPongProps(gameMode)
     const resolvedP1 =
       gameMode === 'ai-auto'

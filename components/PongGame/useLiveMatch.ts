@@ -3,14 +3,22 @@
 import { useEffect, useState } from 'react'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { getPusherClient } from '@/lib/realtime/pusher-client'
+import {
+  MATCH_STATE_EVENT,
+  matchChannelName,
+} from '@/lib/realtime/match-channel'
 
 type StateUpdatePayload = {
   match?: MatchRuntimeState
   finished?: boolean
 }
 
+const POLL_INTERVAL_MS = 120
+
 /**
- * Synchronise l’état du match avec le serveur (Pusher si dispo, sinon polling).
+ * Synchronise l’état du match avec le serveur.
+ * Pusher si dispo + snapshot HTTP initial ; polling ~120 ms en filet
+ * (Pusher absent ou déconnecté).
  */
 export function useLiveMatch(gameId: string | null) {
   const [match, setMatch] = useState<MatchRuntimeState | null>(null)
@@ -25,23 +33,32 @@ export function useLiveMatch(gameId: string | null) {
     }
 
     let cancelled = false
+    let pollingStopped = false
+    let pollIntervalId: number | null = null
+    let consecutiveFailures = 0
 
     const applyPayload = (payload: StateUpdatePayload) => {
       if (cancelled || !payload.match) {
         return
       }
+      consecutiveFailures = 0
       setMatch(payload.match)
       setLoadError(null)
     }
-
-    let pollIntervalId: number | null = null
-    let pollingStopped = false
 
     const stopPolling = () => {
       if (pollIntervalId !== null) {
         window.clearInterval(pollIntervalId)
         pollIntervalId = null
       }
+    }
+
+    const startPolling = () => {
+      if (cancelled || pollingStopped || pollIntervalId !== null) {
+        return
+      }
+      setTransport('polling')
+      pollIntervalId = window.setInterval(() => void fetchMatch(), POLL_INTERVAL_MS)
     }
 
     const fetchMatch = async () => {
@@ -70,6 +87,7 @@ export function useLiveMatch(gameId: string | null) {
         if (cancelled) {
           return
         }
+        consecutiveFailures = 0
         if (data.liveMatch) {
           setMatch(data.liveMatch)
           setLoadError(null)
@@ -79,36 +97,82 @@ export function useLiveMatch(gameId: string | null) {
           )
         }
       } catch {
-        if (!cancelled) {
-          setLoadError('Impossible de joindre le serveur.')
+        consecutiveFailures += 1
+        if (!cancelled && consecutiveFailures >= 3) {
+          setLoadError(
+            'Impossible de synchroniser la partie (réseau ou serveur indisponible).'
+          )
         }
       }
     }
 
+    const channelName = matchChannelName(gameId)
     const client = getPusherClient()
+    let unbindConnection: (() => void) | null = null
+    let channel: ReturnType<NonNullable<typeof client>['subscribe']> | null =
+      null
+    let pusherHandler: ((payload: StateUpdatePayload) => void) | null = null
+
+    // Snapshot HTTP immédiat (obligatoire même avec Pusher).
+    void fetchMatch()
+
     if (client) {
       setTransport('pusher')
-      const channel = client.subscribe(`match-${gameId}`)
-      const handler = (payload: StateUpdatePayload) => applyPayload(payload)
-      return () => {
-        cancelled = true
-        channel.unbind('state:update', handler)
-        client.unsubscribe(`match-${gameId}`)
+      channel = client.subscribe(channelName)
+      pusherHandler = (payload: StateUpdatePayload) => {
+        applyPayload(payload)
+        setTransport('pusher')
+        // Pusher OK : on peut relâcher le polling agressif.
+        stopPolling()
       }
+      channel.bind(MATCH_STATE_EVENT, pusherHandler)
+
+      const onConnectionState = (states: {
+        previous: string
+        current: string
+      }) => {
+        if (cancelled) {
+          return
+        }
+        if (states.current === 'connected') {
+          setTransport('pusher')
+          stopPolling()
+          void fetchMatch()
+          return
+        }
+        // disconnected / unavailable / failed → filet polling
+        if (
+          states.current === 'disconnected' ||
+          states.current === 'unavailable' ||
+          states.current === 'failed'
+        ) {
+          startPolling()
+        }
+      }
+
+      client.connection.bind('state_change', onConnectionState)
+      unbindConnection = () => {
+        client.connection.unbind('state_change', onConnectionState)
+      }
+
+      // Si déjà connecté, on reste en Pusher ; sinon filet polling tout de suite.
+      if (client.connection.state !== 'connected') {
+        startPolling()
+      }
+    } else {
+      setTransport('polling')
+      startPolling()
     }
 
-    setTransport('polling')
-    void (async () => {
-      await fetchMatch()
-      if (cancelled || pollingStopped) {
-        return
-      }
-      pollIntervalId = window.setInterval(() => void fetchMatch(), 120)
-    })()
     return () => {
       cancelled = true
       pollingStopped = true
       stopPolling()
+      unbindConnection?.()
+      if (client && channel && pusherHandler) {
+        channel.unbind(MATCH_STATE_EVENT, pusherHandler)
+        client.unsubscribe(channelName)
+      }
     }
   }, [gameId])
 

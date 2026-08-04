@@ -1,4 +1,4 @@
-// File: /home/erik42/Documents/Dev/pong-ai/app/layout.tsx
+// File: /home/erik/Documents/Dev/pong-ai/app/layout.tsx
 import * as entry from '../../../app/layout.js'
 import type { ResolvingMetadata, ResolvingViewport } from 'next/dist/lib/metadata/types/metadata-interface.js'
 

@@ -27,6 +27,7 @@ export async function GET(request: Request) {
   return NextResponse.json({
     games: result.data.games,
     liveMatches: result.data.liveMatches,
+    lobbies: result.data.lobbies,
   })
 }
 

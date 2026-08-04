@@ -1,4 +1,8 @@
 import Pusher from 'pusher'
+import {
+  MATCH_STATE_EVENT,
+  matchChannelName,
+} from '@/lib/realtime/match-channel'
 
 const globalPusher = globalThis as unknown as { pusherServer?: Pusher | null }
 
@@ -35,5 +39,9 @@ export async function broadcastMatchUpdate(
     return
   }
 
-  await pusherServer.trigger(`match-${matchId}`, 'state:update', payload)
+  await pusherServer.trigger(
+    matchChannelName(matchId),
+    MATCH_STATE_EVENT,
+    payload
+  )
 }

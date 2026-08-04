@@ -1,4 +1,4 @@
-// File: /home/erik42/Documents/Dev/pong-ai/app/api/auth/[...nextauth]/route.ts
+// File: /home/erik/Documents/Dev/pong-ai/app/api/auth/[...nextauth]/route.ts
 import * as entry from '../../../../../../app/api/auth/[...nextauth]/route.js'
 import type { NextRequest } from 'next/server.js'
 

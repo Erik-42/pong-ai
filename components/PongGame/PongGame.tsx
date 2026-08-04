@@ -134,6 +134,7 @@ export default function PongGame({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [isPaused, setIsPaused] = useState(false)
   const [demoRestarting, setDemoRestarting] = useState(false)
+  const [shareCopied, setShareCopied] = useState(false)
   const isPausedRef = useRef(false)
   isPausedRef.current = isPaused
 
@@ -551,6 +552,24 @@ export default function PongGame({
     void Promise.resolve(onRestartDemo()).finally(() => setDemoRestarting(false))
   }
 
+  const handleCopyShareLink = async () => {
+    if (!gameId || typeof window === 'undefined') {
+      return
+    }
+    const url = `${window.location.origin}/?gameId=${encodeURIComponent(gameId)}`
+    try {
+      await navigator.clipboard.writeText(url)
+      setShareCopied(true)
+      window.setTimeout(() => setShareCopied(false), 2000)
+    } catch {
+      window.prompt('Copie ce lien pour inviter ton adversaire :', url)
+    }
+  }
+
+  const isWaitingForOpponent = Boolean(
+    authoritative && match?.status === 'waiting' && apiMode === 'player-vs-player'
+  )
+
   return (
     <div className="pong-game">
       <div className="pong-game__header">
@@ -558,6 +577,15 @@ export default function PongGame({
           <button type="button" className="pong-game__back-button" onClick={onGameEnd}>
             Retour au menu
           </button>
+          {isWaitingForOpponent ? (
+            <button
+              type="button"
+              className="pong-game__replay-button"
+              onClick={() => void handleCopyShareLink()}
+            >
+              {shareCopied ? 'Lien copié' : 'Copier le lien d’invitation'}
+            </button>
+          ) : null}
           {onRestartDemo ? (
             <button
               type="button"
@@ -572,12 +600,22 @@ export default function PongGame({
         <div className="pong-game__meta">
           <span className="pong-game__badge">{transportLabel}</span>
           <span className="pong-game__badge pong-game__badge--dim">{apiMode}</span>
+          {gameId ? (
+            <span className="pong-game__badge pong-game__badge--dim">
+              id {gameId.slice(0, 8)}…
+            </span>
+          ) : null}
         </div>
         <div className="pong-game__controls">
           <p>
             Contrôles : W/S (gauche), ↑/↓ (droite), Espace = pause (affichage seulement en
             ligne serveur).
           </p>
+          {isWaitingForOpponent ? (
+            <p className="pong-game__hint">
+              En attente du 2ᵉ joueur — partage le lien d’invitation ou l’ID de partie.
+            </p>
+          ) : null}
           {loadError ? <p className="pong-game__error">{loadError}</p> : null}
           {authoritative && humanSide ? (
             <p className="pong-game__hint">Tu joues côté : {humanSide === 'left' ? 'gauche' : 'droite'}</p>

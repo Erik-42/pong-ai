@@ -42,12 +42,21 @@ function err(status: number, message: string): ServiceError {
   return { ok: false, status, message }
 }
 
+export type OpenLobbySummary = {
+  id: string
+  hostUsername: string | null
+  hostUserId: string | null
+  createdAt: Date
+  sharePath: string
+}
+
 export async function listGames(options?: {
   openLobbies?: boolean
 }): Promise<
   ServiceResult<{
     games: Awaited<ReturnType<typeof prisma.game.findMany>>
     liveMatches: ReturnType<typeof matchStore.list>
+    lobbies: OpenLobbySummary[]
   }>
 > {
   const where =
@@ -67,9 +76,33 @@ export async function listGames(options?: {
     },
   })
 
+  const lobbies: OpenLobbySummary[] =
+    options?.openLobbies === true
+      ? games.flatMap((game) => {
+          const live = matchStore.get(game.id)
+          const rightFree =
+            live?.status === 'waiting' &&
+            live.right.kind === 'human' &&
+            !live.right.userId
+          if (!rightFree) {
+            return []
+          }
+          const left = game.participants.find((p) => p.side === PlayerSide.LEFT)
+          return [
+            {
+              id: game.id,
+              hostUsername: left?.user?.username ?? null,
+              hostUserId: left?.userId ?? live.left.userId ?? null,
+              createdAt: game.createdAt,
+              sharePath: `/?gameId=${game.id}`,
+            },
+          ]
+        })
+      : []
+
   return {
     ok: true,
-    data: { games, liveMatches: matchStore.list() },
+    data: { games, liveMatches: matchStore.list(), lobbies },
   }
 }
 
@@ -199,11 +232,35 @@ export async function updateGame(
   let liveMatch: MatchRuntimeState | null | undefined = matchStore.get(gameId)
 
   if (action === 'join') {
-    if (!userId || !side) {
+    if (!userId) {
       return err(401, 'Connexion requise pour rejoindre une partie.')
     }
 
-    liveMatch = matchStore.join(gameId, side as RuntimeSide, userId)
+    if (!liveMatch) {
+      return err(404, 'Match live introuvable (serveur redémarré ?). Recrée une partie.')
+    }
+
+    if (
+      liveMatch.left.userId === userId ||
+      liveMatch.right.userId === userId
+    ) {
+      // Déjà dans la partie (ex. hôte qui rouvre le lien) : renvoyer l’état courant.
+      return { ok: true, data: { match: liveMatch } }
+    }
+
+    const joinSide: RuntimeSide | null = side
+      ? (side as RuntimeSide)
+      : !liveMatch.right.userId && liveMatch.right.kind === 'human'
+        ? 'right'
+        : !liveMatch.left.userId && liveMatch.left.kind === 'human'
+          ? 'left'
+          : null
+
+    if (!joinSide) {
+      return err(409, 'Aucun siège libre dans cette partie.')
+    }
+
+    liveMatch = matchStore.join(gameId, joinSide, userId)
     if (!liveMatch) {
       return err(400, 'Impossible de rejoindre cette partie.')
     }
@@ -211,20 +268,22 @@ export async function updateGame(
     const joinUpdate = await prisma.gameParticipant.updateMany({
       where: {
         gameId,
-        side: side === 'left' ? PlayerSide.LEFT : PlayerSide.RIGHT,
+        side: joinSide === 'left' ? PlayerSide.LEFT : PlayerSide.RIGHT,
         userId: null,
       },
       data: { userId },
     })
     if (joinUpdate.count === 0) {
-      matchStore.revertJoin(gameId, side as RuntimeSide)
+      matchStore.revertJoin(gameId, joinSide)
       return err(409, 'Impossible de rejoindre ce côté (déjà pris ou partie pleine).')
     }
 
-    await prisma.game.update({
-      where: { id: gameId },
-      data: { status: GameStatus.PLAYING },
-    })
+    if (liveMatch.status === 'playing') {
+      await prisma.game.update({
+        where: { id: gameId },
+        data: { status: GameStatus.PLAYING },
+      })
+    }
   }
 
   if (action === 'input') {

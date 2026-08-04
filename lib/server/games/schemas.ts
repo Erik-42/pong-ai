@@ -12,6 +12,7 @@ export const createGameBodySchema = z.object({
 
 export const updateGameBodySchema = z.object({
   action: z.enum(['join', 'input', 'finish']),
+  /** Optionnel pour `join` : le serveur choisit le siège libre (souvent `right`). */
   side: z.enum(['left', 'right']).optional(),
   up: z.boolean().optional(),
   down: z.boolean().optional(),

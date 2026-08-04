@@ -1,0 +1,215 @@
+# Roadmap de finition — Pong AI
+
+**Objectif** : livrer un produit jouable de bout en bout en production sur `https://pong-ai.basillecorp.dev`  
+**État actuel** : Phases 0–1 faites (sync + lobby PvP). Prochain : UX post-match (phase 2) / sécu (phase 3).  
+**Dernière mise à jour** : 4 août 2026
+
+---
+
+## Critères de « projet terminé »
+
+Un utilisateur peut :
+
+1. Créer un compte et se connecter
+2. Jouer **PvIA / IAvIA / démo** avec état serveur cohérent
+3. Jouer **PvP en ligne** (2 navigateurs, même match)
+4. Voir résultat, historique et leaderboard après redémarrage serveur
+5. Accéder à l’app en HTTPS sur le domaine de prod, smoke-testée
+
+---
+
+## Vue d’ensemble
+
+| Phase | Nom | Priorité | Estimation | Dépend de |
+|-------|-----|----------|------------|-----------|
+| **0** | Correctifs sync (Pusher + fallback) ✅ | Critique | 0,5–1 j | — |
+| **1** | PvP en ligne (lobby + join) ✅ | Critique | 2–3 j | Phase 0 |
+| **2** | UX match & post-match | Haute | 1–2 j | Phase 1 |
+| **3** | Sécurité & nettoyage | Haute | 1 j | Phase 1 |
+| **4** | Persistance validée | Moyenne | 0,5–1 j | Phase 1 |
+| **5** | Qualité (tests) | Moyenne | 1–2 j | Phases 0–1 |
+| **6** | Déploiement production | Haute | 1–2 j | Phases 0–4 |
+| **7** | Polish optionnel | Basse | backlog | Après MVP |
+
+**Total MVP livrable (phases 0→6)** : environ **7–12 jours** de travail concentré.
+
+---
+
+## Phase 0 — Correctifs sync temps réel *(critique)*
+
+Sans ça, Pusher configuré peut bloquer le canvas sur « Chargement… ».
+
+### Livrables
+- [x] Dans `useLiveMatch` : `channel.bind('state:update', …)` sur l’événement publié par le serveur
+- [x] Fetch initial `GET /api/games/[id]` même si Pusher est actif (snapshot au mount)
+- [x] Garder le **polling ~120 ms** comme filet si Pusher absent ou déconnecté
+- [x] Message d’erreur clair si ni Pusher ni API ne répondent
+- [x] Vérifier que `broadcastMatchUpdate` et le nom d’événement client sont alignés (`lib/realtime/match-channel.ts`)
+
+### Fichiers
+- `components/PongGame/useLiveMatch.ts`
+- `lib/realtime/match-channel.ts`
+- `lib/realtime/pusher-client.ts`
+- `lib/server/realtime/pusher-server.ts`
+
+### Définition de terminé
+- [x] Avec et sans variables Pusher, une partie créée via le menu affiche et met à jour le canvas.
+- [x] Les inputs clavier mettent à jour l’état serveur visible à l’écran.
+
+---
+
+## Phase 1 — PvP en ligne *(critique)*
+
+Le backend sait déjà `join` un siège libre ; il manque le parcours UI + validation 2 clients.
+
+### Livrables
+- [x] Lobby / liste des parties ouvertes (`GET /api/games?openLobbies=1` + `lobbies[]`)
+- [x] Action **Créer** (hôte, côté gauche, statut `waiting`)
+- [x] Action **Rejoindre** (adversaire, `PUT` join côté droit → `playing`)
+- [x] Partage simple : copier l’ID / lien `?gameId=…` (lobby + écran d’attente)
+- [x] Les deux clients s’abonnent au même match et rendent le même état
+- [x] Inputs croisés visibles (gauche ↔ droite)
+- [x] Fin de partie + persist pour les deux joueurs (idempotent)
+
+### Fichiers
+- `components/Lobby/Lobby.tsx` + `Lobby.css`
+- `components/GameSelector/GameSelector.tsx`
+- `components/PongGame/PongGame.tsx`
+- `app/api/games/route.ts` / `[id]/route.ts`
+- `lib/server/games/game-service.ts`
+
+### Définition de terminé
+- [x] Deux navigateurs (deux comptes) jouent la même partie en quasi temps réel.
+- [x] Scores et vainqueur cohérents des deux côtés.
+
+---
+
+## Phase 2 — UX match & post-match *(haute)*
+
+### Livrables
+- [ ] Écran / composant **Résultat** dédié (scores, vainqueur, durée, CTA)
+- [ ] Flux clair : menu → lobby → match → résultat → menu / rejouer
+- [ ] États UI : chargement, attente adversaire, erreur réseau, déconnexion
+- [ ] Overlay canvas allégé une fois l’écran résultat en place
+- [ ] BEM + CSS local au dossier du composant (`components/MatchResult/`, etc.)
+
+### Définition de terminé
+- Aucune rupture de navigation après une partie (PvP ou PvIA).
+- L’utilisateur comprend toujours où il est et quoi faire ensuite.
+
+---
+
+## Phase 3 — Sécurité & nettoyage *(haute)*
+
+### Livrables
+- [ ] Inventaire des routes API : qui peut lire / écrire / supprimer
+- [ ] Protéger `DELETE` games et les writes sensibles ; restreindre GET si besoin métier
+- [ ] Middleware NextAuth optionnel pour pages privées (hors démo)
+- [ ] Retirer **Socket.io** du `package.json` (dépendance morte) **ou** documenter un choix unique (Pusher uniquement pour le MVP)
+- [ ] Nettoyer le fallback physique 100 % locale dans `PongGame` si plus jamais utilisé sans `gameId`
+
+### Fichiers
+- `app/api/games/**`
+- `lib/server/session.ts` / `auth.ts`
+- `package.json`
+- éventuellement `middleware.ts`
+
+### Définition de terminé
+- Les actions non authentifiées / non autorisées sont refusées de façon prévisible.
+- Une seule stratégie realtime documentée.
+
+---
+
+## Phase 4 — Persistance validée *(moyenne)*
+
+### Livrables
+- [ ] `npm run db:setup` sur un environnement propre + partie de bout en bout
+- [ ] Vérifier historique (`/api/results`) et leaderboard après redémarrage Node + Postgres
+- [ ] Vérifier stats IA (`/api/ai/stats`) avec quelques matchs IAvIA
+- [ ] Jeu de données de smoke (script ou checklist manuelle)
+
+### Définition de terminé
+- Les scores survivent à un redémarrage complet.
+- Le classement correspond aux matchs joués (vérif manuelle).
+
+---
+
+## Phase 5 — Qualité / tests *(moyenne)*
+
+### Livrables
+- [ ] Choisir un runner (Vitest recommandé, léger avec Next)
+- [ ] Tests unitaires : moteur (`engine`), IA (`registry`), schémas Zod
+- [ ] Tests d’intégration API : register → login → create game → input → finish
+- [ ] Script `npm test` dans `package.json`
+- [ ] Aligner `spec-app/Checklist de Test.md` avec les parcours automatisés + manuels
+
+### Définition de terminé
+- CI locale : `lint` + `test` + `build` passent.
+- Les régressions moteur / auth les plus évidentes sont couvertes.
+
+---
+
+## Phase 6 — Déploiement production *(haute)*
+
+### Livrables
+- [ ] Remplacer / ignorer la doc Easy-Novels hors sujet dans `docs/`
+- [ ] Runbook pong-ai : Node (`build` + `start` / PM2), HTTPS, Postgres, env, sauvegardes
+- [ ] Variables prod : `DATABASE_URL`, `NEXTAUTH_*`, Pusher (si utilisé)
+- [ ] Smoke sur `https://pong-ai.basillecorp.dev` :
+  - [ ] register / login
+  - [ ] PvIA
+  - [ ] PvP 2 navigateurs
+  - [ ] historique + leaderboard
+- [ ] Mettre à jour `README.md` (lien runbook, état « prod »)
+
+### Définition de terminé
+- L’app est en ligne, stable, et le parcours critique a été smoke-testé.
+
+---
+
+## Phase 7 — Polish optionnel *(backlog, hors MVP)*
+
+- [ ] Redis / store partagé si plusieurs workers Node
+- [ ] Interpolation / prédiction client pour fluidifier le rendu
+- [ ] Matchmaking automatique (file d’attente)
+- [ ] Sons / particules rétro
+- [ ] Thèmes (charte `spec-app/charte graphique/`)
+- [ ] Page légale branchée (CGU / confidentialité déjà draftées)
+- [ ] Preview Vercel documentée comme démo seule (sans realtime critique)
+
+---
+
+## Ordre d’exécution recommandé
+
+```text
+0 Sync fix  →  1 PvP lobby  →  2 UX résultat  →  3 Sécu/clean
+                                        ↘
+                              4 Persist  →  5 Tests  →  6 Prod
+```
+
+Ne pas démarrer le polish (phase 7) avant la phase 6.
+
+---
+
+## Risques & décisions
+
+| Risque | Impact | Mitigation |
+|--------|--------|------------|
+| Pusher mal configuré en prod | PvP cassé | Polling fallback toujours actif |
+| Store match en mémoire + multi-instances | États divergents | 1 process Node en MVP, ou Redis plus tard |
+| Doc `docs/` hors sujet (Easy-Novels) | Confusion déploiement | Nouveau runbook dédié pong-ai |
+| Roadmap historique (`roadmap.md`) obsolète | Mauvaises priorités | Ce fichier = source de vérité finition |
+
+**Décision MVP** : rester sur **Pusher + polling fallback**, un seul process Node, Postgres externe. Pas de Socket.io.
+
+---
+
+## Suivi
+
+Cocher les cases au fur et à mesure. Après chaque phase, mettre à jour :
+
+1. Ce fichier (`roadmap-finition.md`)
+2. `spec-app/Checklist de Test.md`
+3. `README.md` si le parcours utilisateur change
+
+Référence historique (état intermédiaire) : `spec-app/roadmap.md` — ne plus l’utiliser comme plan de finition.

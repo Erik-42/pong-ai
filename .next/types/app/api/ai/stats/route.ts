@@ -1,4 +1,4 @@
-// File: /home/erik42/Documents/Dev/pong-ai/app/api/ai/stats/route.ts
+// File: /home/erik/Documents/Dev/pong-ai/app/api/ai/stats/route.ts
 import * as entry from '../../../../../../app/api/ai/stats/route.js'
 import type { NextRequest } from 'next/server.js'
 
