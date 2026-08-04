@@ -1,8 +1,8 @@
 # Roadmap de finition — Pong AI
 
 **Objectif** : livrer un produit jouable de bout en bout en production sur `https://pong-ai.basillecorp.dev`  
-**État actuel** : Phases 0–1 faites (sync + lobby PvP). Prochain : UX post-match (phase 2) / sécu (phase 3).  
-**Dernière mise à jour** : 4 août 2026
+**État actuel** : Phases 0–2 faites (sync, lobby PvP, UX post-match). Prochain : sécu / nettoyage (phase 3).  
+**Dernière mise à jour** : 5 août 2026
 
 ---
 
@@ -24,7 +24,7 @@ Un utilisateur peut :
 |-------|-----|----------|------------|-----------|
 | **0** | Correctifs sync (Pusher + fallback) ✅ | Critique | 0,5–1 j | — |
 | **1** | PvP en ligne (lobby + join) ✅ | Critique | 2–3 j | Phase 0 |
-| **2** | UX match & post-match | Haute | 1–2 j | Phase 1 |
+| **2** | UX match & post-match ✅ | Haute | 1–2 j | Phase 1 |
 | **3** | Sécurité & nettoyage | Haute | 1 j | Phase 1 |
 | **4** | Persistance validée | Moyenne | 0,5–1 j | Phase 1 |
 | **5** | Qualité (tests) | Moyenne | 1–2 j | Phases 0–1 |
@@ -87,15 +87,15 @@ Le backend sait déjà `join` un siège libre ; il manque le parcours UI + valid
 ## Phase 2 — UX match & post-match *(haute)*
 
 ### Livrables
-- [ ] Écran / composant **Résultat** dédié (scores, vainqueur, durée, CTA)
-- [ ] Flux clair : menu → lobby → match → résultat → menu / rejouer
-- [ ] États UI : chargement, attente adversaire, erreur réseau, déconnexion
-- [ ] Overlay canvas allégé une fois l’écran résultat en place
-- [ ] BEM + CSS local au dossier du composant (`components/MatchResult/`, etc.)
+- [x] Écran / composant **Résultat** dédié (scores, vainqueur, durée, CTA)
+- [x] Flux clair : menu → lobby → match → résultat → menu / rejouer
+- [x] États UI : chargement, attente adversaire, erreur réseau, déconnexion
+- [x] Overlay canvas allégé une fois l’écran résultat en place
+- [x] BEM + CSS local au dossier du composant (`components/MatchResult/`, `components/MatchStatus/`)
 
 ### Définition de terminé
-- Aucune rupture de navigation après une partie (PvP ou PvIA).
-- L’utilisateur comprend toujours où il est et quoi faire ensuite.
+- [x] Aucune rupture de navigation après une partie (PvP ou PvIA).
+- [x] L’utilisateur comprend toujours où il est et quoi faire ensuite.
 
 ---
 

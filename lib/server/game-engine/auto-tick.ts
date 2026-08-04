@@ -12,9 +12,17 @@ let tickMatch: ((gameId: string) => Promise<void>) | undefined
  * (graphe Webpack sans `crypto` pour les modules type Pusher).
  */
 export function ensureMatchTickerStarted() {
-  if (started || process.env.DISABLE_MATCH_TICKER === '1') {
+  const globalTicker = globalThis as unknown as {
+    __pongMatchTickerStarted?: boolean
+  }
+
+  if (
+    globalTicker.__pongMatchTickerStarted ||
+    process.env.DISABLE_MATCH_TICKER === '1'
+  ) {
     return
   }
+  globalTicker.__pongMatchTickerStarted = true
   started = true
 
   setInterval(() => {

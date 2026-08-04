@@ -6,7 +6,8 @@ import { AIController } from '@/lib/ai-controller'
 import { PONG_PACE } from '@/lib/game-pace'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch'
-import type { PongApiMode } from '@/types/pong-ui'
+import MatchStatus from '@/components/MatchStatus/MatchStatus'
+import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 
 interface PongGameProps {
   gameId: string | null
@@ -16,25 +17,104 @@ interface PongGameProps {
   player1AI?: string
   player2AI?: string
   onGameEnd: () => void
-  onMatchFinished?: (result: { player1: number; player2: number }) => void
+  onMatchFinished?: (result: MatchFinishedPayload) => void
   /** Mode démo auto uniquement : relance une nouvelle partie API. */
   onRestartDemo?: () => void | Promise<void>
+}
+
+const AI_LABELS: Record<string, string> = {
+  random: 'IA Aléatoire',
+  chaser: 'IA Poursuivante',
+  predictive: 'IA Prédictive',
+  perfect: 'IA Parfaite',
+  player: 'Joueur',
+}
+
+function sideLabel(
+  kind: 'human' | 'ai',
+  aiType?: string,
+  username?: string
+) {
+  if (kind === 'human') {
+    return username || 'Joueur'
+  }
+  return AI_LABELS[aiType ?? ''] ?? 'IA'
 }
 
 function resolveHumanSide(
   live: MatchRuntimeState | null,
   uid?: string | null
 ): 'left' | 'right' | null {
-  if (!live || !uid) {
+  if (!live) {
     return null
   }
-  if (live.left.kind === 'human' && live.left.userId === uid) {
+
+  if (uid) {
+    if (live.left.kind === 'human' && live.left.userId === uid) {
+      return 'left'
+    }
+    if (live.right.kind === 'human' && live.right.userId === uid) {
+      return 'right'
+    }
+  }
+
+  // Filet : un seul humain dans le match (session id absente / hydration).
+  const leftHuman = live.left.kind === 'human'
+  const rightHuman = live.right.kind === 'human'
+  if (leftHuman && !rightHuman) {
     return 'left'
   }
-  if (live.right.kind === 'human' && live.right.userId === uid) {
+  if (rightHuman && !leftHuman) {
     return 'right'
   }
+
   return null
+}
+
+/** Solo humain : W/S et flèches contrôlent la même raquette. */
+function readInputForSide(
+  side: 'left' | 'right',
+  keys: { w: boolean; s: boolean; up: boolean; down: boolean },
+  soloHuman: boolean
+) {
+  if (soloHuman) {
+    return {
+      up: keys.w || keys.up,
+      down: keys.s || keys.down,
+    }
+  }
+  if (side === 'left') {
+    return { up: keys.w, down: keys.s }
+  }
+  return { up: keys.up, down: keys.down }
+}
+
+function applyKeyEvent(
+  keys: { w: boolean; s: boolean; up: boolean; down: boolean },
+  e: KeyboardEvent,
+  pressed: boolean
+) {
+  const code = e.code
+  const key = e.key.toLowerCase()
+
+  if (code === 'KeyW' || key === 'w' || key === 'z') {
+    // Z = position physique W sur AZERTY
+    keys.w = pressed
+    return true
+  }
+  if (code === 'KeyS' || key === 's') {
+    keys.s = pressed
+    return true
+  }
+  if (code === 'ArrowUp' || key === 'arrowup') {
+    keys.up = pressed
+    return true
+  }
+  if (code === 'ArrowDown' || key === 'arrowdown') {
+    keys.down = pressed
+    return true
+  }
+  return false
 }
 
 function drawServerFrame(
@@ -88,13 +168,9 @@ function drawServerFrame(
   )
 
   if (live.status === 'waiting') {
-    ctx.fillStyle = 'rgba(0,0,0,0.65)'
+    // Overlay léger : le panneau MatchStatus porte le message principal.
+    ctx.fillStyle = 'rgba(0,0,0,0.35)'
     ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#fff'
-    ctx.font = '22px monospace'
-    ctx.fillText('En attente du second joueur…', w / 2, h / 2 - 16)
-    ctx.font = '14px monospace'
-    ctx.fillText(`ID partie : ${live.id}`, w / 2, h / 2 + 16)
   }
 
   if (paused) {
@@ -105,19 +181,7 @@ function drawServerFrame(
     ctx.fillText('PAUSE', w / 2, h / 2)
   }
 
-  if (live.status === 'finished') {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)'
-    ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#fff'
-    ctx.font = '28px monospace'
-    const msg =
-      live.winner === 'left'
-        ? 'Partie terminée — gauche gagne'
-        : live.winner === 'right'
-          ? 'Partie terminée — droite gagne'
-          : 'Partie terminée'
-    ctx.fillText(msg, w / 2, h / 2)
-  }
+  // Fin de partie : pas d’overlay lourd — l’écran MatchResult prend le relais.
 }
 
 export default function PongGame({
@@ -140,6 +204,7 @@ export default function PongGame({
 
   const keysRef = useRef({ w: false, s: false, up: false, down: false })
   const finishSentRef = useRef(false)
+  const hadMatchRef = useRef(false)
 
   const { match, transport, loadError } = useLiveMatch(gameId)
   const latestMatch = useRef<MatchRuntimeState | null>(null)
@@ -149,6 +214,15 @@ export default function PongGame({
     () => resolveHumanSide(match, userId),
     [match, userId]
   )
+
+  const soloHuman = useMemo(() => {
+    if (!match) {
+      return false
+    }
+    const humans =
+      (match.left.kind === 'human' ? 1 : 0) + (match.right.kind === 'human' ? 1 : 0)
+    return humans === 1
+  }, [match])
 
   const authoritative = Boolean(gameId)
 
@@ -193,15 +267,9 @@ export default function PongGame({
     if (!authoritative || !gameId || !humanSide) {
       return
     }
-    let last = { up: false, down: false }
     const id = window.setInterval(() => {
       const side = humanSide
-      const up = side === 'left' ? keysRef.current.w : keysRef.current.up
-      const down = side === 'left' ? keysRef.current.s : keysRef.current.down
-      if (up === last.up && down === last.down) {
-        return
-      }
-      last = { up, down }
+      const { up, down } = readInputForSide(side, keysRef.current, soloHuman)
       void fetch(`/api/games/${gameId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -209,7 +277,7 @@ export default function PongGame({
       })
     }, 45)
     return () => window.clearInterval(id)
-  }, [authoritative, gameId, humanSide])
+  }, [authoritative, gameId, humanSide, soloHuman])
 
   useEffect(() => {
     if (!authoritative || !gameId || !match || match.status !== 'finished') {
@@ -220,13 +288,24 @@ export default function PongGame({
     }
     finishSentRef.current = true
     onMatchFinished?.({
-      player1: match.score.left,
-      player2: match.score.right,
+      gameId,
+      mode: apiMode,
+      scoreLeft: match.score.left,
+      scoreRight: match.score.right,
+      winner: match.winner,
+      durationMs: Math.max(0, Date.now() - match.startedAt),
+      leftLabel: sideLabel(match.left.kind, match.left.aiType, match.left.username),
+      rightLabel: sideLabel(
+        match.right.kind,
+        match.right.aiType,
+        match.right.username
+      ),
     })
-  }, [authoritative, gameId, match, onMatchFinished])
+  }, [authoritative, gameId, match, onMatchFinished, apiMode])
 
   useEffect(() => {
     finishSentRef.current = false
+    hadMatchRef.current = false
   }, [gameId])
 
   useEffect(() => {
@@ -274,6 +353,26 @@ export default function PongGame({
     const scoreRef = { player1: 0, player2: 0 }
     const aiController = new AIController()
     const hasFinishedRef = { current: false }
+    const localStartedAt = Date.now()
+
+    const emitLocalFinish = (winner: 'left' | 'right') => {
+      onMatchFinished?.({
+        gameId: null,
+        mode: apiMode,
+        scoreLeft: scoreRef.player1,
+        scoreRight: scoreRef.player2,
+        winner,
+        durationMs: Math.max(0, Date.now() - localStartedAt),
+        leftLabel: sideLabel(
+          player1AI === 'player' ? 'human' : 'ai',
+          player1AI === 'player' ? undefined : player1AI
+        ),
+        rightLabel: sideLabel(
+          player2AI === 'player' ? 'human' : 'ai',
+          player2AI === 'player' ? undefined : player2AI
+        ),
+      })
+    }
 
     const resetBall = (toward: 1 | -1) => {
       gameState.ball.x = canvas.width / 2
@@ -311,7 +410,7 @@ export default function PongGame({
         scoreRef.player2 += 1
         if (!hasFinishedRef.current && scoreRef.player2 >= 7) {
           hasFinishedRef.current = true
-          onMatchFinished?.({ player1: scoreRef.player1, player2: scoreRef.player2 })
+          emitLocalFinish('right')
         }
         resetBall(-1)
       }
@@ -319,7 +418,7 @@ export default function PongGame({
         scoreRef.player1 += 1
         if (!hasFinishedRef.current && scoreRef.player1 >= 7) {
           hasFinishedRef.current = true
-          onMatchFinished?.({ player1: scoreRef.player1, player2: scoreRef.player2 })
+          emitLocalFinish('left')
         }
         resetBall(1)
       }
@@ -349,11 +448,16 @@ export default function PongGame({
         return
       }
       const step = PONG_PACE.paddleSpeed
+      const solo =
+        (player1AI === 'player' ? 1 : 0) + (player2AI === 'player' ? 1 : 0) === 1
+      const leftInput = readInputForSide('left', keysRef.current, solo && player1AI === 'player')
+      const rightInput = readInputForSide('right', keysRef.current, solo && player2AI === 'player')
+
       if (player1AI === 'player') {
-        if (keysRef.current.w && gameState.paddle1.y > 0) {
+        if (leftInput.up && gameState.paddle1.y > 0) {
           gameState.paddle1.dy = -step
         } else if (
-          keysRef.current.s &&
+          leftInput.down &&
           gameState.paddle1.y < canvas.height - gameState.paddle1.height
         ) {
           gameState.paddle1.dy = step
@@ -362,10 +466,10 @@ export default function PongGame({
         }
       }
       if (player2AI === 'player') {
-        if (keysRef.current.up && gameState.paddle2.y > 0) {
+        if (rightInput.up && gameState.paddle2.y > 0) {
           gameState.paddle2.dy = -step
         } else if (
-          keysRef.current.down &&
+          rightInput.down &&
           gameState.paddle2.y < canvas.height - gameState.paddle2.height
         ) {
           gameState.paddle2.dy = step
@@ -446,41 +550,18 @@ export default function PongGame({
     raf = requestAnimationFrame(loop)
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      switch (e.key.toLowerCase()) {
-        case 'w':
-          keysRef.current.w = true
-          break
-        case 's':
-          keysRef.current.s = true
-          break
-        case 'arrowup':
-          keysRef.current.up = true
-          break
-        case 'arrowdown':
-          keysRef.current.down = true
-          break
-        case ' ':
-          e.preventDefault()
-          setIsPaused((p) => !p)
-          break
+      if (applyKeyEvent(keysRef.current, e, true)) {
+        e.preventDefault()
+        return
+      }
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault()
+        setIsPaused((p) => !p)
       }
     }
 
     const handleKeyUp = (e: KeyboardEvent) => {
-      switch (e.key.toLowerCase()) {
-        case 'w':
-          keysRef.current.w = false
-          break
-        case 's':
-          keysRef.current.s = false
-          break
-        case 'arrowup':
-          keysRef.current.up = false
-          break
-        case 'arrowdown':
-          keysRef.current.down = false
-          break
-      }
+      applyKeyEvent(keysRef.current, e, false)
     }
 
     window.addEventListener('keydown', handleKeyDown)
@@ -491,47 +572,24 @@ export default function PongGame({
       window.removeEventListener('keydown', handleKeyDown)
       window.removeEventListener('keyup', handleKeyUp)
     }
-  }, [authoritative, mode, player1AI, player2AI, onMatchFinished])
+  }, [authoritative, mode, player1AI, player2AI, onMatchFinished, apiMode])
 
   useEffect(() => {
     if (!authoritative) {
       return
     }
     const handleKeyDown = (e: KeyboardEvent) => {
-      switch (e.key.toLowerCase()) {
-        case 'w':
-          keysRef.current.w = true
-          break
-        case 's':
-          keysRef.current.s = true
-          break
-        case 'arrowup':
-          keysRef.current.up = true
-          break
-        case 'arrowdown':
-          keysRef.current.down = true
-          break
-        case ' ':
-          e.preventDefault()
-          setIsPaused((p) => !p)
-          break
+      if (applyKeyEvent(keysRef.current, e, true)) {
+        e.preventDefault()
+        return
+      }
+      if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault()
+        setIsPaused((p) => !p)
       }
     }
     const handleKeyUp = (e: KeyboardEvent) => {
-      switch (e.key.toLowerCase()) {
-        case 'w':
-          keysRef.current.w = false
-          break
-        case 's':
-          keysRef.current.s = false
-          break
-        case 'arrowup':
-          keysRef.current.up = false
-          break
-        case 'arrowdown':
-          keysRef.current.down = false
-          break
-      }
+      applyKeyEvent(keysRef.current, e, false)
     }
     window.addEventListener('keydown', handleKeyDown)
     window.addEventListener('keyup', handleKeyUp)
@@ -569,6 +627,14 @@ export default function PongGame({
   const isWaitingForOpponent = Boolean(
     authoritative && match?.status === 'waiting' && apiMode === 'player-vs-player'
   )
+  const isLoadingMatch = Boolean(authoritative && !match && !loadError)
+  if (match) {
+    hadMatchRef.current = true
+  }
+  const isDisconnected = Boolean(
+    authoritative && loadError && hadMatchRef.current && !match
+  )
+  const showErrorPanel = Boolean(authoritative && loadError && !isDisconnected)
 
   return (
     <div className="pong-game">
@@ -577,15 +643,6 @@ export default function PongGame({
           <button type="button" className="pong-game__back-button" onClick={onGameEnd}>
             Retour au menu
           </button>
-          {isWaitingForOpponent ? (
-            <button
-              type="button"
-              className="pong-game__replay-button"
-              onClick={() => void handleCopyShareLink()}
-            >
-              {shareCopied ? 'Lien copié' : 'Copier le lien d’invitation'}
-            </button>
-          ) : null}
           {onRestartDemo ? (
             <button
               type="button"
@@ -608,20 +665,56 @@ export default function PongGame({
         </div>
         <div className="pong-game__controls">
           <p>
-            Contrôles : W/S (gauche), ↑/↓ (droite), Espace = pause (affichage seulement en
-            ligne serveur).
+            {soloHuman
+              ? 'Contrôles : W/Z/S ou ↑/↓ — Espace = pause (affichage).'
+              : humanSide === 'left'
+                ? 'Contrôles : W/Z (haut) et S (bas) — Espace = pause (affichage).'
+                : humanSide === 'right'
+                  ? 'Contrôles : ↑/↓ — Espace = pause (affichage).'
+                  : 'Contrôles : W/S (gauche), ↑/↓ (droite), Espace = pause (affichage).'}
           </p>
-          {isWaitingForOpponent ? (
-            <p className="pong-game__hint">
-              En attente du 2ᵉ joueur — partage le lien d’invitation ou l’ID de partie.
-            </p>
-          ) : null}
-          {loadError ? <p className="pong-game__error">{loadError}</p> : null}
           {authoritative && humanSide ? (
-            <p className="pong-game__hint">Tu joues côté : {humanSide === 'left' ? 'gauche' : 'droite'}</p>
+            <p className="pong-game__hint">
+              Tu joues côté : {humanSide === 'left' ? 'gauche' : 'droite'}
+            </p>
           ) : null}
         </div>
       </div>
+
+      {isLoadingMatch ? (
+        <MatchStatus
+          kind="loading"
+          message="Connexion au match en cours…"
+          onBack={onGameEnd}
+        />
+      ) : null}
+      {isWaitingForOpponent ? (
+        <MatchStatus
+          kind="waiting"
+          message="En attente du second joueur — partage le lien d’invitation."
+          gameId={gameId}
+          shareCopied={shareCopied}
+          onCopyLink={() => void handleCopyShareLink()}
+          onBack={onGameEnd}
+        />
+      ) : null}
+      {showErrorPanel ? (
+        <MatchStatus
+          kind="error"
+          message={loadError}
+          onBack={onGameEnd}
+          onRetry={() => window.location.reload()}
+        />
+      ) : null}
+      {isDisconnected ? (
+        <MatchStatus
+          kind="disconnected"
+          message={loadError ?? 'Connexion au match perdue.'}
+          onBack={onGameEnd}
+          onRetry={() => window.location.reload()}
+        />
+      ) : null}
+
       <canvas ref={canvasRef} className="pong-game__canvas" width={800} height={600} />
     </div>
   )

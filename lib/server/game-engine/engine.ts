@@ -58,7 +58,6 @@ export class GameEngine {
     if (state.status === 'finished') {
       return
     }
-    state.status = 'playing'
     state.inputs[side] = input
     state.updatedAt = Date.now()
   }
@@ -69,6 +68,8 @@ export class GameEngine {
     }
 
     if (state.status === 'waiting') {
+      // Raquettes mobiles en lobby ; la balle attend le 2ᵉ joueur.
+      this.updatePaddles(state)
       state.updatedAt = Date.now()
       return state
     }

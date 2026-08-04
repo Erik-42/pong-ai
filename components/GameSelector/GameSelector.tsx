@@ -4,13 +4,14 @@ import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Lobby from '@/components/Lobby/Lobby'
+import MatchResult from '@/components/MatchResult/MatchResult'
 import PongGame from '@/components/PongGame/PongGame'
-import type { PongApiMode } from '@/types/pong-ui'
+import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import Stats from '@/components/Stats/Stats'
 import './GameSelector.css'
 
 type GameMode = PongApiMode
-type Screen = 'menu' | 'lobby' | 'game'
+type Screen = 'menu' | 'lobby' | 'game' | 'result'
 
 interface AIOption {
   id: string
@@ -70,6 +71,8 @@ export default function GameSelector() {
   const [activeGameId, setActiveGameId] = useState<string | null>(null)
   const [demoRestartPending, setDemoRestartPending] = useState(false)
   const [menuError, setMenuError] = useState<string | null>(null)
+  const [lastResult, setLastResult] = useState<MatchFinishedPayload | null>(null)
+  const [replayBusy, setReplayBusy] = useState(false)
   const deepLinkHandled = useRef(false)
 
   const fetchLeaderboard = useCallback(async () => {
@@ -102,10 +105,27 @@ export default function GameSelector() {
     }
 
     setMenuError(null)
+
+    // PvIA : forcer une IA à droite si le select est encore sur « Humain ».
+    const resolvedP1 =
+      mode === 'ai-auto'
+        ? 'random'
+        : mode === 'player-vs-ai'
+          ? 'player'
+          : player1AI
+    const resolvedP2 =
+      mode === 'ai-auto'
+        ? 'chaser'
+        : mode === 'player-vs-ai'
+          ? player2AI === 'player'
+            ? 'chaser'
+            : player2AI
+          : player2AI
+
     const body =
       mode === 'ai-auto'
         ? { mode, player1AI: 'random', player2AI: 'chaser' }
-        : { mode, player1AI, player2AI }
+        : { mode, player1AI: resolvedP1, player2AI: resolvedP2 }
 
     const response = await fetch('/api/games', {
       method: 'POST',
@@ -134,6 +154,8 @@ export default function GameSelector() {
     setActiveGameId(null)
     setDemoRestartPending(false)
     setMenuError(null)
+    setLastResult(null)
+    setReplayBusy(false)
     setScreen('menu')
     clearGameIdFromUrl()
   }
@@ -156,27 +178,93 @@ export default function GameSelector() {
     const errJson = await response.json().catch(() => ({}))
     if (!response.ok) {
       setDemoRestartPending(false)
-      return
+      return false
     }
     setActiveGameId(errJson.game?.id ?? null)
+    setGameMode('ai-auto')
     setDemoRestartPending(false)
+    setScreen('game')
+    return true
   }, [activeGameId])
 
   const handleMatchFinished = useCallback(
-    async (_scores: { player1: number; player2: number }) => {
-      if (!activeGameId) return
-      await fetch(`/api/games/${activeGameId}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'finish',
-        }),
-      })
+    async (payload: MatchFinishedPayload) => {
+      if (payload.gameId) {
+        await fetch(`/api/games/${payload.gameId}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'finish',
+          }),
+        })
+      }
       fetchLeaderboard().catch(() => null)
       fetchResults().catch(() => null)
+      setLastResult(payload)
+      setScreen('result')
     },
-    [activeGameId, fetchLeaderboard, fetchResults]
+    [fetchLeaderboard, fetchResults]
   )
+
+  const handleReplay = useCallback(async () => {
+    if (!lastResult) {
+      return
+    }
+    const mode = lastResult.mode
+    setReplayBusy(true)
+    setMenuError(null)
+
+    try {
+      if (mode === 'player-vs-player') {
+        setLastResult(null)
+        setActiveGameId(null)
+        setGameMode(null)
+        setScreen('lobby')
+        return
+      }
+
+      if (mode === 'ai-auto') {
+        setLastResult(null)
+        const ok = await handleRestartDemo()
+        if (!ok) {
+          setMenuError('Impossible de relancer la démo.')
+          setScreen('menu')
+        }
+        return
+      }
+
+      const response = await fetch('/api/games', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode,
+          player1AI: mode === 'player-vs-ai' ? 'player' : player1AI,
+          player2AI:
+            mode === 'player-vs-ai' && player2AI === 'player'
+              ? 'chaser'
+              : player2AI,
+        }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        setMenuError(
+          typeof data.error === 'string'
+            ? data.error
+            : 'Impossible de relancer la partie.'
+        )
+        setLastResult(null)
+        setScreen('menu')
+        return
+      }
+
+      setLastResult(null)
+      setActiveGameId(data.game?.id ?? null)
+      setGameMode(mode)
+      setScreen('game')
+    } finally {
+      setReplayBusy(false)
+    }
+  }, [lastResult, handleRestartDemo, player1AI, player2AI])
 
   useEffect(() => {
     if (status === 'loading' || deepLinkHandled.current) {
@@ -229,6 +317,17 @@ export default function GameSelector() {
         currentUserId={session?.user?.id}
         onBack={handleBack}
         onEnterMatch={enterPvpMatch}
+      />
+    )
+  }
+
+  if (screen === 'result' && lastResult) {
+    return (
+      <MatchResult
+        result={lastResult}
+        onBackToMenu={handleBack}
+        onReplay={() => void handleReplay()}
+        replayBusy={replayBusy}
       />
     )
   }
