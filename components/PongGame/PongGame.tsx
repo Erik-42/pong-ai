@@ -172,7 +172,9 @@ function drawServerFrame(
   ctx.arc(live.ball.x, live.ball.y, live.ball.radius, 0, Math.PI * 2)
   ctx.fill()
 
-  stepParticles(particles)
+  if (!paused) {
+    stepParticles(particles)
+  }
   drawParticles(ctx, particles)
 
   ctx.font = '48px monospace'
@@ -199,9 +201,90 @@ function drawServerFrame(
 }
 
 const TICK_MS = 1000 / 60
+const HUMAN_RECONCILE_PX = 28
+
+type PaddleSnapshot = {
+  updatedAt: number
+  leftY: number
+  rightY: number
+}
+
+type SmoothingState = {
+  gameId: string
+  snapUpdatedAt: number
+  snapLeftY: number
+  snapRightY: number
+  prev: PaddleSnapshot | null
+  humanY: number | null
+}
+
+function clampPaddleY(y: number, paddle: { height: number }, height: number) {
+  return Math.max(0, Math.min(height - paddle.height, y))
+}
+
+function noteSnapshot(state: SmoothingState, live: MatchRuntimeState) {
+  if (state.gameId !== live.id) {
+    state.gameId = live.id
+    state.snapUpdatedAt = live.updatedAt
+    state.snapLeftY = live.paddles.left.y
+    state.snapRightY = live.paddles.right.y
+    state.prev = null
+    state.humanY = null
+    return
+  }
+
+  if (live.updatedAt === state.snapUpdatedAt) {
+    return
+  }
+
+  if (state.snapUpdatedAt > 0) {
+    state.prev = {
+      updatedAt: state.snapUpdatedAt,
+      leftY: state.snapLeftY,
+      rightY: state.snapRightY,
+    }
+  }
+
+  state.snapUpdatedAt = live.updatedAt
+  state.snapLeftY = live.paddles.left.y
+  state.snapRightY = live.paddles.right.y
+}
+
+function remotePaddleY(
+  side: 'left' | 'right',
+  live: MatchRuntimeState,
+  now: number,
+  state: SmoothingState
+): number {
+  const currentY = live.paddles[side].y
+  const prev = state.prev
+  if (!prev || prev.updatedAt >= live.updatedAt) {
+    return currentY
+  }
+
+  const duration = live.updatedAt - prev.updatedAt
+  if (duration <= 0) {
+    return currentY
+  }
+
+  const prevY = side === 'left' ? prev.leftY : prev.rightY
+  const elapsedFromPrev = now - prev.updatedAt
+  if (elapsedFromPrev <= duration) {
+    const alpha = elapsedFromPrev / duration
+    return prevY + (currentY - prevY) * alpha
+  }
+
+  const velocity = (currentY - prevY) / duration
+  const ahead = Math.min(now - live.updatedAt, TICK_MS * 3)
+  return clampPaddleY(
+    currentY + velocity * ahead,
+    live.paddles[side],
+    live.height
+  )
+}
 
 /**
- * Extrapolation légère entre deux snapshots serveur + prédiction raquette locale.
+ * Extrapolation balle entre snapshots + prédiction raquette locale / interpolation distante.
  */
 function smoothLiveState(
   live: MatchRuntimeState,
@@ -210,8 +293,11 @@ function smoothLiveState(
     humanSide: 'left' | 'right' | null
     soloHuman: boolean
     keys: { w: boolean; s: boolean; up: boolean; down: boolean }
-  }
+  },
+  state: SmoothingState
 ): MatchRuntimeState {
+  noteSnapshot(state, live)
+
   const elapsed = Math.max(0, opts.now - live.updatedAt)
   const frames = Math.min(elapsed / TICK_MS, 5)
 
@@ -220,47 +306,35 @@ function smoothLiveState(
     right: { ...live.paddles.right },
   }
 
-  if (opts.humanSide) {
-    const { up, down } = readInputForSide(
-      opts.humanSide,
-      opts.keys,
-      opts.soloHuman
-    )
-    const paddle = paddles[opts.humanSide]
-    let delta = 0
-    if (up) {
-      delta = -paddle.speed * frames
-    } else if (down) {
-      delta = paddle.speed * frames
-    }
-    paddle.y = Math.max(
-      0,
-      Math.min(live.height - paddle.height, paddle.y + delta)
-    )
-  } else if (live.status === 'playing') {
-    // Entre deux snapshots : faire suivre les IA pour éviter l’effet « raquette figée ».
-    ;(['left', 'right'] as const).forEach((side) => {
-      if (live[side].kind !== 'ai') {
-        return
-      }
-      const paddle = paddles[side]
-      const center = paddle.y + paddle.height / 2
-      const target = live.ball.y
-      let dir = 0
-      if (center < target - 6) {
-        dir = 1
-      } else if (center > target + 6) {
-        dir = -1
-      }
-      paddle.y = Math.max(
-        0,
-        Math.min(
-          live.height - paddle.height,
-          paddle.y + dir * paddle.speed * frames
-        )
+  ;(['left', 'right'] as const).forEach((side) => {
+    if (opts.humanSide === side) {
+      const { up, down } = readInputForSide(
+        side,
+        opts.keys,
+        opts.soloHuman
       )
-    })
-  }
+      const paddle = paddles[side]
+      const serverY = live.paddles[side].y
+
+      if (state.humanY === null || Math.abs(state.humanY - serverY) > HUMAN_RECONCILE_PX) {
+        state.humanY = serverY
+      }
+
+      let y = state.humanY
+      const step = paddle.speed / 60
+      if (up) {
+        y -= step
+      } else if (down) {
+        y += step
+      }
+      y = clampPaddleY(y, paddle, live.height)
+      state.humanY = y
+      paddle.y = y
+      return
+    }
+
+    paddles[side].y = remotePaddleY(side, live, opts.now, state)
+  })
 
   if (live.status !== 'playing') {
     return {
@@ -307,6 +381,15 @@ export default function PongGame({
   const [demoRestarting, setDemoRestarting] = useState(false)
   const [shareCopied, setShareCopied] = useState(false)
   const isPausedRef = useRef(false)
+  const pausedFrameRef = useRef<MatchRuntimeState | null>(null)
+  const smoothStateRef = useRef<SmoothingState>({
+    gameId: '',
+    snapUpdatedAt: 0,
+    snapLeftY: 0,
+    snapRightY: 0,
+    prev: null,
+    humanY: null,
+  })
   isPausedRef.current = isPaused
 
   const keysRef = useRef({ w: false, s: false, up: false, down: false })
@@ -364,16 +447,38 @@ export default function PongGame({
     const loop = () => {
       const snap = liveRef.current
       if (snap) {
-        const smoothed = smoothLiveState(snap, {
-          now: Date.now(),
-          humanSide: humanSideRef.current,
-          soloHuman: soloHumanRef.current,
-          keys: keysRef.current,
-        })
+        let frame: MatchRuntimeState
+        if (isPausedRef.current) {
+          if (!pausedFrameRef.current) {
+            pausedFrameRef.current = smoothLiveState(
+              snap,
+              {
+                now: Date.now(),
+                humanSide: humanSideRef.current,
+                soloHuman: soloHumanRef.current,
+                keys: keysRef.current,
+              },
+              smoothStateRef.current
+            )
+          }
+          frame = pausedFrameRef.current
+        } else {
+          pausedFrameRef.current = null
+          frame = smoothLiveState(
+            snap,
+            {
+              now: Date.now(),
+              humanSide: humanSideRef.current,
+              soloHuman: soloHumanRef.current,
+              keys: keysRef.current,
+            },
+            smoothStateRef.current
+          )
+        }
         drawServerFrame(
           ctx,
           canvas,
-          smoothed,
+          frame,
           isPausedRef.current,
           particlesRef.current
         )
@@ -409,8 +514,9 @@ export default function PongGame({
     }
     const prev = lastScoreRef.current
     if (
-      match.score.left !== prev.left ||
-      match.score.right !== prev.right
+      !isPausedRef.current &&
+      (match.score.left !== prev.left ||
+        match.score.right !== prev.right)
     ) {
       const scoredLeft = match.score.left > prev.left
       spawnBurst(
@@ -429,6 +535,7 @@ export default function PongGame({
     const by = match.ball.y
     const prevY = lastBallYRef.current
     if (
+      !isPausedRef.current &&
       prevY !== null &&
       ((prevY > match.ball.radius + 2 && by <= match.ball.radius + 2) ||
         (prevY < match.height - match.ball.radius - 2 &&
@@ -436,9 +543,15 @@ export default function PongGame({
     ) {
       playWallHit()
     }
-    lastBallYRef.current = by
+    if (!isPausedRef.current) {
+      lastBallYRef.current = by
+    }
 
-    if (match.status === 'finished' && !endSoundPlayedRef.current) {
+    if (
+      match.status === 'finished' &&
+      !endSoundPlayedRef.current &&
+      !isPausedRef.current
+    ) {
       endSoundPlayedRef.current = true
       playMatchEnd()
       spawnBurst(particlesRef.current, match.width / 2, match.height / 2, 28)
@@ -454,6 +567,9 @@ export default function PongGame({
     const HEARTBEAT_MS = 200
 
     const id = window.setInterval(() => {
+      if (isPausedRef.current) {
+        return
+      }
       const side = humanSide
       const { up, down } = readInputForSide(side, keysRef.current, soloHuman)
       const changed = up !== last.up || down !== last.down
@@ -505,6 +621,16 @@ export default function PongGame({
     lastScoreRef.current = { left: 0, right: 0 }
     lastBallYRef.current = null
     particlesRef.current = []
+    pausedFrameRef.current = null
+    smoothStateRef.current = {
+      gameId: '',
+      snapUpdatedAt: 0,
+      snapLeftY: 0,
+      snapRightY: 0,
+      prev: null,
+      humanY: null,
+    }
+    setIsPaused(false)
   }, [gameId])
 
   const toggleSfx = () => {
@@ -519,6 +645,9 @@ export default function PongGame({
         return
       }
       if (e.key === ' ' || e.code === 'Space') {
+        if (e.repeat) {
+          return
+        }
         e.preventDefault()
         setIsPaused((p) => !p)
       }
