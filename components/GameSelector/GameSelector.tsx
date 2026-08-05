@@ -3,29 +3,16 @@
 import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import AiMatchSetup from '@/components/AiMatchSetup/AiMatchSetup'
 import Lobby from '@/components/Lobby/Lobby'
 import MatchResult from '@/components/MatchResult/MatchResult'
 import PongGame from '@/components/PongGame/PongGame'
-import ThemeToggle from '@/components/ThemeToggle/ThemeToggle'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import Stats from '@/components/Stats/Stats'
 import './GameSelector.css'
 
 type GameMode = PongApiMode
-type Screen = 'menu' | 'lobby' | 'game' | 'result'
-
-interface AIOption {
-  id: string
-  name: string
-  level: string
-}
-
-const AI_OPTIONS: AIOption[] = [
-  { id: 'random', name: 'IA Aléatoire', level: 'FACILE' },
-  { id: 'chaser', name: 'IA Poursuivante', level: 'MOYEN' },
-  { id: 'predictive', name: 'IA Prédictive', level: 'DIFFICILE' },
-  { id: 'perfect', name: 'IA Parfaite', level: 'EXTREME' },
-]
+type Screen = 'menu' | 'lobby' | 'ai-setup' | 'game' | 'result'
 
 function mapModeToPongProps(mode: GameMode) {
   if (mode === 'ai-auto') {
@@ -61,8 +48,8 @@ export default function GameSelector() {
   const { data: session, status } = useSession()
   const [screen, setScreen] = useState<Screen>('menu')
   const [gameMode, setGameMode] = useState<GameMode | null>(null)
-  const [player1AI, setPlayer1AI] = useState<string>('player')
-  const [player2AI, setPlayer2AI] = useState<string>('player')
+  const [player1AI, setPlayer1AI] = useState<string>('chaser')
+  const [player2AI, setPlayer2AI] = useState<string>('predictive')
   const [leaderboard, setLeaderboard] = useState<
     Array<{ user: { username: string }; points: number }>
   >([])
@@ -74,6 +61,7 @@ export default function GameSelector() {
   const [menuError, setMenuError] = useState<string | null>(null)
   const [lastResult, setLastResult] = useState<MatchFinishedPayload | null>(null)
   const [replayBusy, setReplayBusy] = useState(false)
+  const [aiSetupBusy, setAiSetupBusy] = useState(false)
   const deepLinkHandled = useRef(false)
 
   const fetchLeaderboard = useCallback(async () => {
@@ -102,6 +90,13 @@ export default function GameSelector() {
     if (mode === 'player-vs-player') {
       setMenuError(null)
       setScreen('lobby')
+      return
+    }
+
+    if (mode === 'ai-vs-ai') {
+      setMenuError(null)
+      setGameMode('ai-vs-ai')
+      setScreen('ai-setup')
       return
     }
 
@@ -150,6 +145,42 @@ export default function GameSelector() {
     setScreen('game')
   }
 
+  const handleConfirmAiMatch = async (leftAi: string, rightAi: string) => {
+    setAiSetupBusy(true)
+    setMenuError(null)
+    setPlayer1AI(leftAi)
+    setPlayer2AI(rightAi)
+
+    try {
+      const response = await fetch('/api/games', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'ai-vs-ai',
+          player1AI: leftAi,
+          player2AI: rightAi,
+        }),
+      })
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        setMenuError(
+          typeof data.error === 'string'
+            ? data.error
+            : `Impossible de créer la partie (${response.status}).`
+        )
+        setScreen('menu')
+        return
+      }
+
+      setActiveGameId(data.game?.id ?? null)
+      setGameMode('ai-vs-ai')
+      setScreen('game')
+    } finally {
+      setAiSetupBusy(false)
+    }
+  }
+
   const handleBack = () => {
     setGameMode(null)
     setActiveGameId(null)
@@ -157,6 +188,7 @@ export default function GameSelector() {
     setMenuError(null)
     setLastResult(null)
     setReplayBusy(false)
+    setAiSetupBusy(false)
     setScreen('menu')
     clearGameIdFromUrl()
   }
@@ -322,6 +354,20 @@ export default function GameSelector() {
     )
   }
 
+  if (screen === 'ai-setup') {
+    return (
+      <AiMatchSetup
+        initialLeft={player1AI}
+        initialRight={player2AI}
+        busy={aiSetupBusy}
+        onBack={handleBack}
+        onConfirm={(leftAi, rightAi) => {
+          void handleConfirmAiMatch(leftAi, rightAi)
+        }}
+      />
+    )
+  }
+
   if (screen === 'result' && lastResult) {
     return (
       <MatchResult
@@ -351,7 +397,7 @@ export default function GameSelector() {
           : 'player'
 
     return (
-      <div className="game-selector">
+      <div className="game-selector game-selector--game">
         {demoRestartPending || !activeGameId ? (
           <div className="game-selector__demo-restart-panel">
             <button type="button" className="game-selector__button" onClick={handleBack}>
@@ -392,10 +438,6 @@ export default function GameSelector() {
       <div className="game-selector__container">
         <h1 className="game-selector__title">PONG AI</h1>
 
-        <div className="game-selector__toolbar">
-          <ThemeToggle />
-        </div>
-
         {status !== 'authenticated' ? (
           <div className="game-selector__demo-cta">
             <button
@@ -414,7 +456,11 @@ export default function GameSelector() {
               <span className="game-selector__user">
                 Connecté : {session.user?.name ?? session.user?.email}
               </span>
-              <button type="button" className="game-selector__button" onClick={() => signOut()}>
+              <button
+                type="button"
+                className="game-selector__button game-selector__button--logout"
+                onClick={() => signOut()}
+              >
                 Déconnexion
               </button>
             </>
@@ -431,8 +477,6 @@ export default function GameSelector() {
         </div>
 
         {menuError ? <div className="game-selector__error">{menuError}</div> : null}
-
-        <Stats />
 
         {status === 'authenticated' ? (
           <div className="game-selector__menu">
@@ -469,6 +513,9 @@ export default function GameSelector() {
             </button>
           </div>
         ) : null}
+
+        <Stats />
+
         <div className="game-selector__menu">
           <button type="button" className="game-selector__button" onClick={fetchLeaderboard}>
             Voir highscores
@@ -502,47 +549,14 @@ export default function GameSelector() {
           </div>
         ) : null}
 
-        {status === 'authenticated' ? (
-          <div className="game-selector__ai-options">
-            <div className="game-selector__ai-option">
-              <label className="game-selector__label" htmlFor="pong-player1">
-                Joueur 1 :
-              </label>
-              <select
-                id="pong-player1"
-                className="game-selector__select"
-                value={player1AI}
-                onChange={(e) => setPlayer1AI(e.target.value)}
-              >
-                <option value="player">Humain</option>
-                {AI_OPTIONS.map((ai) => (
-                  <option key={ai.id} value={ai.id}>
-                    {ai.name} ({ai.level})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="game-selector__ai-option">
-              <label className="game-selector__label" htmlFor="pong-player2">
-                Joueur 2 :
-              </label>
-              <select
-                id="pong-player2"
-                className="game-selector__select"
-                value={player2AI}
-                onChange={(e) => setPlayer2AI(e.target.value)}
-              >
-                <option value="player">Humain</option>
-                {AI_OPTIONS.map((ai) => (
-                  <option key={ai.id} value={ai.id}>
-                    {ai.name} ({ai.level})
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        ) : null}
+        <div className="game-selector__menu game-selector__menu--settings">
+          <Link
+            className="game-selector__button game-selector__button--settings"
+            href="/settings"
+          >
+            Paramètres
+          </Link>
+        </div>
       </div>
     </div>
   )

@@ -1,0 +1,105 @@
+.settings-page {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  min-height: 100%;
+  padding: 2rem 1rem 3rem;
+  background-color: var(--color-bg);
+}
+
+.settings-page__container {
+  width: 100%;
+  max-width: 28rem;
+  text-align: center;
+}
+
+.settings-page__title {
+  font-family: var(--font-press-start), 'Press Start 2P', monospace;
+  font-size: clamp(1.1rem, 3.5vw, 1.65rem);
+  line-height: 1.4;
+  margin-bottom: 0.75rem;
+  color: var(--color-text-main);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.settings-page__hint {
+  margin: 0 0 1.75rem;
+  color: var(--color-text-muted);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+
+.settings-page__section {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.settings-page__section-title {
+  margin: 0 0 1rem;
+  font-family: var(--font-press-start), 'Press Start 2P', monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  color: var(--color-brand-neon);
+  text-transform: uppercase;
+}
+
+.settings-page__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.settings-page__label {
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  font-size: 1.15rem;
+  color: var(--color-text-main);
+  letter-spacing: 0.04em;
+}
+
+.settings-page__actions {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.5rem;
+}
+
+.settings-page__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.75rem 1.35rem;
+  min-height: 44px;
+  min-width: 9rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  text-decoration: none;
+  background-color: var(--color-text-main);
+  color: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.settings-page__back:hover {
+  background-color: var(--color-surface);
+  color: var(--color-text-main);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.22);
+}
+
+.settings-page__back:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}

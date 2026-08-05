@@ -1,0 +1,30 @@
+.match-players {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
+  width: 100%;
+  margin: 0 0 0.35rem;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.match-players__side {
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  font-size: clamp(1.6rem, 4vw, 2.25rem);
+  line-height: 1.15;
+  color: var(--color-text-main);
+  letter-spacing: 0.04em;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.match-players__vs {
+  font-family: var(--font-press-start), 'Press Start 2P', monospace;
+  font-size: 0.85rem;
+  letter-spacing: 0.08em;
+  color: var(--color-brand-neon);
+  text-transform: uppercase;
+  flex-shrink: 0;
+}

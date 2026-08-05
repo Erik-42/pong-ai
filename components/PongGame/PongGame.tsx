@@ -5,6 +5,8 @@ import './PongGame.css'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch'
 import MatchStatus from '@/components/MatchStatus/MatchStatus'
+import MatchPlayers from '@/components/MatchPlayers/MatchPlayers'
+import FullscreenToggle from '@/components/FullscreenToggle/FullscreenToggle'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import {
   isSfxEnabled,
@@ -377,6 +379,7 @@ export default function PongGame({
   onRestartDemo,
 }: PongGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
   const [isPaused, setIsPaused] = useState(false)
   const [demoRestarting, setDemoRestarting] = useState(false)
   const [shareCopied, setShareCopied] = useState(false)
@@ -698,8 +701,24 @@ export default function PongGame({
   const isDisconnected = Boolean(loadError && hadMatchRef.current && !match)
   const showErrorPanel = Boolean(loadError && !isDisconnected)
 
+  const rosterSource = match ?? liveRef.current
+  const leftPlayerLabel = rosterSource
+    ? sideLabel(
+        rosterSource.left.kind,
+        rosterSource.left.aiType,
+        rosterSource.left.username
+      )
+    : '…'
+  const rightPlayerLabel = rosterSource
+    ? sideLabel(
+        rosterSource.right.kind,
+        rosterSource.right.aiType,
+        rosterSource.right.username
+      )
+    : '…'
+
   return (
-    <div className="pong-game">
+    <div ref={rootRef} className="pong-game">
       <div className="pong-game__header">
         <div className="pong-game__header-actions">
           <button type="button" className="pong-game__back-button" onClick={onGameEnd}>
@@ -723,6 +742,10 @@ export default function PongGame({
           >
             {sfxOn ? 'Sons ON' : 'Sons OFF'}
           </button>
+          <FullscreenToggle
+            targetRef={rootRef}
+            className="pong-game__fullscreen-button"
+          />
         </div>
         <div className="pong-game__meta">
           <span className="pong-game__badge">{transportLabel}</span>
@@ -783,7 +806,17 @@ export default function PongGame({
         />
       ) : null}
 
-      <canvas ref={canvasRef} className="pong-game__canvas" width={800} height={600} />
+      <div className="pong-game__stage">
+        <MatchPlayers leftLabel={leftPlayerLabel} rightLabel={rightPlayerLabel} />
+        <div className="pong-game__board">
+          <canvas
+            ref={canvasRef}
+            className="pong-game__canvas"
+            width={800}
+            height={600}
+          />
+        </div>
+      </div>
     </div>
   )
 }
