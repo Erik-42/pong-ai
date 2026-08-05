@@ -57,7 +57,16 @@ Commandes utiles : `npm run db:down` (arrêt), `npm run db:logs` (logs). Pour mo
 npm run dev
 ```
 
-Puis ouvrir [http://localhost:3000](http://localhost:3000).
+Puis ouvrir [http://localhost:3000](http://localhost:3000) (ou le port choisi, ex. `3001`).
+
+### Tests
+
+```bash
+npm test                 # Vitest (unitaires + intégration si le serveur répond)
+npm run test:unit        # unitaires seuls
+npm run smoke:persistence
+BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod
+```
 
 ### Contrôles en partie
 
@@ -96,34 +105,21 @@ Puis ouvrir [http://localhost:3000](http://localhost:3000).
 
 ## Déploiement
 
-**Objectif principal** : production sur **serveur dédié** (VPS / cloud) avec Node en exécution continue.
+**Production** : VPS Node long-running — runbook détaillé dans [`docs/runbook-production.md`](docs/runbook-production.md).
 
-- **Domaine de production** : [https://pong-ai.basillecorp.dev](https://pong-ai.basillecorp.dev)
-- **Commande type** : `npm run build && npm run start` (souvent derrière un reverse proxy HTTPS, avec PM2/systemd ou Docker selon ton infra).
-
-**Test / preview (optionnel)** : un déploiement sur Vercel ou équivalent peut servir de démo rapide ; ce n’est **pas** la cible d’architecture du jeu multijoueur.
-
-Variables d’environnement attendues (selon les modules activés) :
-
-- `DATABASE_URL`
-- `NEXTAUTH_SECRET`
-- `PUSHER_APP_ID`
-- `PUSHER_KEY`
-- `PUSHER_SECRET`
-- `PUSHER_CLUSTER`
-- `NEXT_PUBLIC_PUSHER_KEY`
-- `NEXT_PUBLIC_PUSHER_CLUSTER`
-
-### Bonnes pratiques (prod)
-
-- Garder la logique métier dans `lib/server` (moteur, auth, DB) pour rester testable et portable.
-- Centraliser la configuration via variables d’environnement.
-- PostgreSQL externe et sauvegardes pour les comptes et l’historique des matchs.
-- Temps réel : WebSocket sur le même serveur ou bus externe (Pusher, etc.) selon ton choix.
+- **Domaine** : [https://pong-ai.basillecorp.dev](https://pong-ai.basillecorp.dev)
+- **Templates** : `deploy/nginx/`, `deploy/systemd/`, `deploy/ecosystem.config.cjs`, `deploy/env.production.example`
+- **Smoke HTTPS** : `npm run smoke:prod` (voir [`docs/smoke-prod.md`](docs/smoke-prod.md))
 
 ```bash
-npm run build && npm run start
+npm ci && npx prisma migrate deploy && npm run build
+pm2 start deploy/ecosystem.config.cjs   # ou systemd — voir runbook
 ```
+
+Variables obligatoires : `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`.  
+Pusher (`PUSHER_*` / `NEXT_PUBLIC_PUSHER_*`) est optionnel (polling HTTP en filet).
+
+**Preview Vercel** : démo possible uniquement avec Postgres + NextAuth correctement configurés ; **pas** la cible multijoueur (1 process Node requis pour l’état live).
 
 <p align="right">(<a href="#readme-top">retour en haut</a>)</p>
 

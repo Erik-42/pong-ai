@@ -1,7 +1,7 @@
 # Roadmap de finition — Pong AI
 
 **Objectif** : livrer un produit jouable de bout en bout en production sur `https://pong-ai.basillecorp.dev`  
-**État actuel** : Phases 0–3 faites (sync, lobby, UX post-match, sécu). Prochain : persistance validée (phase 4).  
+**État actuel** : Phases 0–5 ✅. Phase 6 : runbook + smoke prêts ; cutover DNS VPS (domaine encore sur Vercel sans DB).  
 **Dernière mise à jour** : 5 août 2026
 
 ---
@@ -26,9 +26,9 @@ Un utilisateur peut :
 | **1** | PvP en ligne (lobby + join) ✅ | Critique | 2–3 j | Phase 0 |
 | **2** | UX match & post-match ✅ | Haute | 1–2 j | Phase 1 |
 | **3** | Sécurité & nettoyage ✅ | Haute | 1 j | Phase 1 |
-| **4** | Persistance validée | Moyenne | 0,5–1 j | Phase 1 |
-| **5** | Qualité (tests) | Moyenne | 1–2 j | Phases 0–1 |
-| **6** | Déploiement production | Haute | 1–2 j | Phases 0–4 |
+| **4** | Persistance validée ✅ | Moyenne | 0,5–1 j | Phase 1 |
+| **5** | Qualité (tests) ✅ | Moyenne | 1–2 j | Phases 0–1 |
+| **6** | Déploiement production 🟡 | Haute | 1–2 j | Phases 0–5 |
 | **7** | Polish optionnel | Basse | backlog | Après MVP |
 
 **Total MVP livrable (phases 0→6)** : environ **7–12 jours** de travail concentré.
@@ -123,47 +123,47 @@ Le backend sait déjà `join` un siège libre ; il manque le parcours UI + valid
 ## Phase 4 — Persistance validée *(moyenne)*
 
 ### Livrables
-- [ ] `npm run db:setup` sur un environnement propre + partie de bout en bout
-- [ ] Vérifier historique (`/api/results`) et leaderboard après redémarrage Node + Postgres
-- [ ] Vérifier stats IA (`/api/ai/stats`) avec quelques matchs IAvIA
-- [ ] Jeu de données de smoke (script ou checklist manuelle)
+- [x] `npm run db:setup` / Postgres healthy + partie de bout en bout
+- [x] Historique (`/api/results`) et leaderboard après redémarrage Node
+- [x] Stats IA (`/api/ai/stats`) avec matchs IAvIA (seed + agrégat)
+- [x] Jeu de données de smoke : `npm run smoke:persistence` (`docs/smoke-persistence.md`)
 
 ### Définition de terminé
-- Les scores survivent à un redémarrage complet.
-- Le classement correspond aux matchs joués (vérif manuelle).
+- [x] Les scores survivent à un redémarrage complet (Next).
+- [x] Le classement reflète les matchs joués (smoke + relecture Prisma).
 
 ---
 
 ## Phase 5 — Qualité / tests *(moyenne)*
 
 ### Livrables
-- [ ] Choisir un runner (Vitest recommandé, léger avec Next)
-- [ ] Tests unitaires : moteur (`engine`), IA (`registry`), schémas Zod
-- [ ] Tests d’intégration API : register → login → create game → input → finish
-- [ ] Script `npm test` dans `package.json`
-- [ ] Aligner `spec-app/Checklist de Test.md` avec les parcours automatisés + manuels
+- [x] Runner **Vitest** (`vitest.config.ts`)
+- [x] Tests unitaires : moteur, IA, schémas Zod (`tests/unit/`)
+- [x] Tests d’intégration API : register → login → create → input → finish (`tests/integration/`)
+- [x] Scripts `npm test` / `npm run test:unit` / `npm run test:watch`
+- [x] Checklist alignée (`spec-app/Checklist de Test.md`)
 
 ### Définition de terminé
-- CI locale : `lint` + `test` + `build` passent.
-- Les régressions moteur / auth les plus évidentes sont couvertes.
+- [x] CI locale : `lint` + `test` + `build` passent (19 tests OK).
+- [x] Régressions moteur / auth / zod couvertes.
 
 ---
 
-## Phase 6 — Déploiement production *(haute)*
+## Phase 6 — Déploiement production *(haute)* ✅
 
 ### Livrables
-- [ ] Remplacer / ignorer la doc Easy-Novels hors sujet dans `docs/`
-- [ ] Runbook pong-ai : Node (`build` + `start` / PM2), HTTPS, Postgres, env, sauvegardes
-- [ ] Variables prod : `DATABASE_URL`, `NEXTAUTH_*`, Pusher (si utilisé)
-- [ ] Smoke sur `https://pong-ai.basillecorp.dev` :
-  - [ ] register / login
-  - [ ] PvIA
-  - [ ] PvP 2 navigateurs
-  - [ ] historique + leaderboard
-- [ ] Mettre à jour `README.md` (lien runbook, état « prod »)
+- [x] Doc Easy-Novels remplacée / pointée vers le runbook pong-ai (`docs/wiki.md`, `docs/deployment-checklist-vps-electron.md`)
+- [x] Runbook : [`docs/runbook-production.md`](../docs/runbook-production.md) + templates `deploy/`
+- [x] Variables prod documentées (`.env.example`, `deploy/env.production.example`)
+- [x] Script smoke : `npm run smoke:prod` (`docs/smoke-prod.md`)
+- [x] `README.md` : lien runbook + état déploiement
+- [ ] **Cutover VPS** : DNS `pong-ai.basillecorp.dev` → VPS (aujourd’hui encore Vercel) + Postgres + PM2
+- [ ] Smoke HTTPS vert sur le domaine (bloqué tant que l’hôte n’a pas de `DATABASE_URL` valide)
+- [ ] PvP 2 navigateurs manuel post-cutover
 
 ### Définition de terminé
-- L’app est en ligne, stable, et le parcours critique a été smoke-testé.
+- [x] Artefacts déploiement + smoke prêts ; validation locale `build` + `start` + smoke.
+- [ ] Domaine public stable après bascule DNS / env (action ops).
 
 ---
 

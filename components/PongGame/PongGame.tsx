@@ -333,7 +333,8 @@ export default function PongGame({
     raf = requestAnimationFrame(loop)
 
     return () => cancelAnimationFrame(raf)
-    // liveRef est stable (ref) — ne pas le mettre dans les deps
+    // liveRef est une ref stable — volontairement omis des deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId])
 
   useEffect(() => {

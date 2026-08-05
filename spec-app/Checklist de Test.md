@@ -2,11 +2,18 @@
 
 Objectif: verifier le projet de bout en bout avant validation finale.
 
+**Automatisation (phase 5–6)** :
+- Unitaires + integration : `npm test` (Vitest) — moteur, IA, schemas Zod, flux API
+- Persistance : `npm run smoke:persistence`
+- Production : `npm run smoke:prod` (voir `docs/smoke-prod.md` + `docs/runbook-production.md`)
+- Qualite CI locale : `npm run lint && npm test && npm run build`
+
 ## Legende statut
 - `TODO`: non teste
 - `OK`: valide
 - `KO`: echec
 - `BLOQUE`: non testable (dependance manquante)
+- `AUTO`: couvert par tests automatises (voir preuve)
 
 ## Format de suivi
 
@@ -20,12 +27,12 @@ Objectif: verifier le projet de bout en bout avant validation finale.
 
 | ID | Test | Responsable | Statut | Date | Preuve |
 |----|------|-------------|--------|------|--------|
-| T-001 | `npm install` termine sans erreur bloquante |  | TODO |  |  |
-| T-002 | `npm run dev` demarre correctement |  | TODO |  |  |
-| T-003 | `npm run build` passe sans erreur |  | TODO |  |  |
+| T-001 | `npm install` termine sans erreur bloquante | Auto | OK | 2026-08-05 | deps + vitest |
+| T-002 | `npm run dev` demarre correctement | Auto | OK | 2026-08-05 | :3001 |
+| T-003 | `npm run build` passe sans erreur | Auto | OK | 2026-08-05 | next build |
 | T-004 | `npm run start` fonctionne en mode production local |  | TODO |  |  |
-| T-005 | Variables d'environnement obligatoires renseignees |  | TODO |  |  |
-| T-006 | App accessible en local (`http://localhost:3000`) |  | TODO |  |  |
+| T-005 | Variables d'environnement obligatoires renseignees | Auto | OK | 2026-08-05 | .env |
+| T-006 | App accessible en local (`http://localhost:3001`) | Auto | OK | 2026-08-05 | HTTP 200 |
 
 ---
 
@@ -33,14 +40,14 @@ Objectif: verifier le projet de bout en bout avant validation finale.
 
 | ID | Test | Responsable | Statut | Date | Preuve |
 |----|------|-------------|--------|------|--------|
-| T-010 | Creation de compte valide |  | TODO |  |  |
+| T-010 | Creation de compte valide | Auto | OK | 2026-08-05 | tests/integration/api-flow |
 | T-011 | Refus donnees invalides (email/password) |  | TODO |  |  |
 | T-012 | Refus des doublons (email/username) |  | TODO |  |  |
-| T-013 | Connexion utilisateur valide |  | TODO |  |  |
+| T-013 | Connexion utilisateur valide | Auto | OK | 2026-08-05 | api-flow |
 | T-014 | Deconnexion utilisateur valide |  | TODO |  |  |
 | T-015 | Session persistante apres refresh |  | TODO |  |  |
-| T-016 | Routes protegees inaccessibles sans session |  | TODO |  |  |
-| T-017 | Mot de passe jamais renvoye en clair |  | TODO |  |  |
+| T-016 | Routes protegees inaccessibles sans session | Auto | OK | 2026-08-05 | lobbies 401 |
+| T-017 | Mot de passe jamais renvoye en clair | Auto | OK | 2026-08-05 | select user sans hash |
 | T-018 | Messages d'erreur auth non sensibles |  | TODO |  |  |
 
 ---
@@ -49,11 +56,11 @@ Objectif: verifier le projet de bout en bout avant validation finale.
 
 | ID | Test | Responsable | Statut | Date | Preuve |
 |----|------|-------------|--------|------|--------|
-| T-020 | Endpoint register retourne `201/400/409` correctement |  | TODO |  |  |
-| T-021 | Endpoint login/session retourne `200/401` correctement |  | TODO |  |  |
-| T-022 | Validation `zod` active sur payloads games |  | TODO |  |  |
+| T-020 | Endpoint register retourne `201/400/409` correctement | Auto | OK | 2026-08-05 | api-flow 201/409 |
+| T-021 | Endpoint login/session retourne `200/401` correctement | Auto | OK | 2026-08-05 | api-flow session |
+| T-022 | Validation `zod` active sur payloads games | Auto | OK | 2026-08-05 | tests/unit/schemas |
 | T-023 | Messages d'erreur API comprehensibles frontend |  | TODO |  |  |
-| T-024 | Routes critiques exigent session valide |  | TODO |  |  |
+| T-024 | Routes critiques exigent session valide | Auto | OK | 2026-08-05 | openLobbies 401 |
 
 ---
 
@@ -61,13 +68,13 @@ Objectif: verifier le projet de bout en bout avant validation finale.
 
 | ID | Test | Responsable | Statut | Date | Preuve |
 |----|------|-------------|--------|------|--------|
-| T-030 | Initialisation match correcte (balle/raquettes/score/statut) |  | TODO |  |  |
-| T-031 | Tick serveur met a jour correctement l'etat |  | TODO |  |  |
+| T-030 | Initialisation match correcte (balle/raquettes/score/statut) | Auto | OK | 2026-08-05 | tests/unit/engine |
+| T-031 | Tick serveur met a jour correctement l'etat | Auto | OK | 2026-08-05 | engine.test |
 | T-032 | Collisions murs/raquettes valides |  | TODO |  |  |
-| T-033 | Incrementation score correcte |  | TODO |  |  |
-| T-034 | Fin de match au score max |  | TODO |  |  |
-| T-035 | Gagnant correctement determine |  | TODO |  |  |
-| T-036 | Le client envoie uniquement des inputs |  | TODO |  |  |
+| T-033 | Incrementation score correcte | Auto | OK | 2026-08-05 | engine.test point |
+| T-034 | Fin de match au score max | Auto | OK | 2026-08-05 | engine.test |
+| T-035 | Gagnant correctement determine | Auto | OK | 2026-08-05 | engine.test |
+| T-036 | Le client envoie uniquement des inputs |  | TODO |  | manuel |
 
 ---
 
@@ -113,13 +120,16 @@ Objectif: verifier le projet de bout en bout avant validation finale.
 
 ## 8) Persistance, resultats et leaderboard
 
+Script automatise : `npm run smoke:persistence` (voir `docs/smoke-persistence.md`).  
+Validation redemarrage Node : 2026-08-05 — leaderboard + ai/stats + Game FINISHED inchanges apres kill/restart `next` :3001.
+
 | ID | Test | Responsable | Statut | Date | Preuve |
 |----|------|-------------|--------|------|--------|
-| T-070 | Fin de match persistee (mode/score/duree/gagnant) |  | TODO |  |  |
-| T-071 | Historique utilisateur affiche les matchs reels |  | TODO |  |  |
-| T-072 | Leaderboard mis a jour apres matchs |  | TODO |  |  |
-| T-073 | Highscores coherents avec la base |  | TODO |  |  |
-| T-074 | Stats IA vs IA correctement incrementees |  | TODO |  |  |
+| T-070 | Fin de match persistee (mode/score/duree/gagnant) | Auto | OK | 2026-08-05 | smoke: demo 0-7 FINISHED en Prisma |
+| T-071 | Historique utilisateur affiche les matchs reels | Auto | OK | 2026-08-05 | smoke: GET /api/results ≥ 1 |
+| T-072 | Leaderboard mis a jour apres matchs | Auto | OK | 2026-08-05 | smoke: GET /api/leaderboard |
+| T-073 | Highscores coherents avec la base | Auto | OK | 2026-08-05 | restart Next: lb=5 inchange |
+| T-074 | Stats IA vs IA correctement incrementees | Auto | OK | 2026-08-05 | smoke: predictive.wins ≥ 1 |
 
 ---
 
@@ -165,9 +175,9 @@ Objectif: verifier le projet de bout en bout avant validation finale.
 | ID | Test | Responsable | Statut | Date | Preuve |
 |----|------|-------------|--------|------|--------|
 | T-110 | Pages legales accessibles |  | TODO |  |  |
-| T-111 | Domaine prod mentionne: `https://pong-ai.basillecorp.dev` |  | TODO |  |  |
+| T-111 | Domaine prod mentionne: `https://pong-ai.basillecorp.dev` | Auto | OK | 2026-08-05 | README + runbook |
 | T-112 | Contact legal coherent dans les docs |  | TODO |  |  |
-| T-113 | README / roadmap / CDC / techno aligns |  | TODO |  |  |
+| T-113 | README / roadmap / CDC / techno aligns | Auto | OK | 2026-08-05 | README déploiement |
 
 ---
 
@@ -175,14 +185,14 @@ Objectif: verifier le projet de bout en bout avant validation finale.
 
 | ID | Test | Responsable | Statut | Date | Preuve |
 |----|------|-------------|--------|------|--------|
-| T-120 | Vercel preview deploy OK |  | TODO |  |  |
-| T-121 | Vercel build OK |  | TODO |  |  |
-| T-122 | Variables env Vercel configurees |  | TODO |  |  |
-| T-123 | Parcours critique online valide (auth + 4 modes + scores) |  | TODO |  |  |
-| T-124 | Build/start Node local prod OK (`npm run build && npm run start`) |  | TODO |  |  |
-| T-125 | PostgreSQL externe validee |  | TODO |  |  |
-| T-126 | HTTPS + domaine `pong-ai.basillecorp.dev` prets |  | TODO |  |  |
-| T-127 | Pas de dependance bloquante specifique Vercel |  | TODO |  |  |
+| T-120 | Vercel preview deploy OK |  | BLOQUE | 2026-08-05 | Domaine sur Vercel mais API 500 (pas de DB) |
+| T-121 | Vercel build OK |  | BLOQUE | 2026-08-05 | Front 200, APIs 500 |
+| T-122 | Variables env Vercel configurees |  | KO | 2026-08-05 | register/leaderboard 500 |
+| T-123 | Parcours critique online valide (auth + 4 modes + scores) |  | BLOQUE | 2026-08-05 | Attente cutover VPS |
+| T-124 | Build/start Node local prod OK (`npm run build && npm run start`) | Auto | OK | 2026-08-05 | smoke:prod local :3010 |
+| T-125 | PostgreSQL externe validee | Auto | OK | 2026-08-05 | Docker local + runbook PG |
+| T-126 | HTTPS + domaine `pong-ai.basillecorp.dev` prets | Auto | BLOQUE | 2026-08-05 | HTTPS Vercel OK ; DB KO — cutover VPS |
+| T-127 | Pas de dependance bloquante specifique Vercel | Auto | OK | 2026-08-05 | runbook VPS Node |
 
 ---
 
@@ -195,5 +205,5 @@ Objectif: verifier le projet de bout en bout avant validation finale.
 | G-003 | Temps reel stable sur match a 2 clients |  | TODO |  |  |
 | G-004 | Resultats + historique + leaderboard fiables |  | TODO |  |  |
 | G-005 | UI conforme a la charte Pong AI |  | TODO |  |  |
-| G-006 | Deploiement Vercel valide pour test |  | TODO |  |  |
-| G-007 | Projet pret pour bascule vers `pong-ai.basillecorp.dev` |  | TODO |  |  |
+| G-006 | Deploiement Vercel valide pour test |  | KO | 2026-08-05 | DB absente sur Vercel |
+| G-007 | Projet pret pour bascule vers `pong-ai.basillecorp.dev` | Auto | OK | 2026-08-05 | runbook + deploy/ + smoke:prod |

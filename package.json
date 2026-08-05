@@ -8,12 +8,17 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:unit": "vitest run tests/unit",
     "postinstall": "prisma generate",
     "db:up": "docker compose up -d --wait",
     "db:down": "docker compose down",
     "db:logs": "docker compose logs -f postgres",
     "db:migrate": "prisma migrate deploy",
-    "db:setup": "npm run db:up && npm run db:migrate"
+    "db:setup": "npm run db:up && npm run db:migrate",
+    "smoke:persistence": "node scripts/smoke-persistence.cjs",
+    "smoke:prod": "node scripts/smoke-prod.cjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.2",
@@ -36,6 +41,7 @@
     "@types/uuid": "^9.0.5",
     "eslint": "^8.52.0",
     "eslint-config-next": "^14.0.0",
-    "typescript": "^5.2.0"
+    "typescript": "^5.2.0",
+    "vitest": "^3.2.4"
   }
 }
