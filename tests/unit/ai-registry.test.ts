@@ -46,13 +46,33 @@ describe('getAIMove', () => {
     expect(dir).toBe(0)
   })
 
-  it('random renvoie -1 ou 1', () => {
-    const samples = new Set<number>()
-    for (let i = 0; i < 40; i += 1) {
-      samples.add(getAIMove('random', baseContext()))
+  it('random suit la balle (direction cohérente, pas un flip chaque tick)', () => {
+    let downVotes = 0
+    let upVotes = 0
+    for (let i = 0; i < 30; i += 1) {
+      const d = getAIMove(
+        'random',
+        baseContext({
+          ball: { x: 80, y: 520, vx: -2, vy: 0, radius: 8 },
+          paddle: { y: 40, width: 12, height: 100, speed: 6 },
+          targetX: 12,
+        })
+      )
+      const u = getAIMove(
+        'random',
+        baseContext({
+          ball: { x: 80, y: 40, vx: -2, vy: 0, radius: 8 },
+          paddle: { y: 420, width: 12, height: 100, speed: 6 },
+          targetX: 12,
+        })
+      )
+      expect([-1, 0, 1]).toContain(d)
+      expect([-1, 0, 1]).toContain(u)
+      if (d === 1) downVotes += 1
+      if (u === -1) upVotes += 1
     }
-    expect([...samples].every((v) => v === -1 || v === 1)).toBe(true)
-    expect(samples.size).toBeGreaterThan(1)
+    expect(downVotes).toBeGreaterThan(15)
+    expect(upVotes).toBeGreaterThan(15)
   })
 
   it('predictive et perfect renvoient une direction valide', () => {

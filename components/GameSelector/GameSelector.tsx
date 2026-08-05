@@ -31,8 +31,8 @@ function mapModeToPongProps(mode: GameMode) {
   if (mode === 'ai-auto') {
     return {
       mode: 'ai-vs-ai' as const,
-      player1AI: 'random',
-      player2AI: 'chaser',
+      player1AI: 'chaser',
+      player2AI: 'predictive',
     }
   }
   if (mode === 'ai-vs-ai') {
@@ -110,13 +110,13 @@ export default function GameSelector() {
     // PvIA : forcer une IA à droite si le select est encore sur « Humain ».
     const resolvedP1 =
       mode === 'ai-auto'
-        ? 'random'
+        ? 'chaser'
         : mode === 'player-vs-ai'
           ? 'player'
           : player1AI
     const resolvedP2 =
       mode === 'ai-auto'
-        ? 'chaser'
+        ? 'predictive'
         : mode === 'player-vs-ai'
           ? player2AI === 'player'
             ? 'chaser'
@@ -125,7 +125,7 @@ export default function GameSelector() {
 
     const body =
       mode === 'ai-auto'
-        ? { mode, player1AI: 'random', player2AI: 'chaser' }
+        ? { mode, player1AI: 'chaser', player2AI: 'predictive' }
         : { mode, player1AI: resolvedP1, player2AI: resolvedP2 }
 
     const response = await fetch('/api/games', {
@@ -172,8 +172,8 @@ export default function GameSelector() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         mode: 'ai-auto',
-        player1AI: 'random',
-        player2AI: 'chaser',
+        player1AI: 'chaser',
+        player2AI: 'predictive',
       }),
     })
     const errJson = await response.json().catch(() => ({}))
@@ -337,7 +337,7 @@ export default function GameSelector() {
     const { mode: pongMode, player1AI: p1, player2AI: p2 } = mapModeToPongProps(gameMode)
     const resolvedP1 =
       gameMode === 'ai-auto'
-        ? p1!
+        ? 'chaser'
         : gameMode === 'ai-vs-ai'
           ? player1AI
           : gameMode === 'player-vs-ai'
@@ -345,7 +345,7 @@ export default function GameSelector() {
             : 'player'
     const resolvedP2 =
       gameMode === 'ai-auto'
-        ? p2!
+        ? 'predictive'
         : gameMode === 'ai-vs-ai' || gameMode === 'player-vs-ai'
           ? player2AI
           : 'player'

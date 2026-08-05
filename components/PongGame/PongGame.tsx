@@ -237,6 +237,29 @@ function smoothLiveState(
       0,
       Math.min(live.height - paddle.height, paddle.y + delta)
     )
+  } else if (live.status === 'playing') {
+    // Entre deux snapshots : faire suivre les IA pour éviter l’effet « raquette figée ».
+    ;(['left', 'right'] as const).forEach((side) => {
+      if (live[side].kind !== 'ai') {
+        return
+      }
+      const paddle = paddles[side]
+      const center = paddle.y + paddle.height / 2
+      const target = live.ball.y
+      let dir = 0
+      if (center < target - 6) {
+        dir = 1
+      } else if (center > target + 6) {
+        dir = -1
+      }
+      paddle.y = Math.max(
+        0,
+        Math.min(
+          live.height - paddle.height,
+          paddle.y + dir * paddle.speed * frames
+        )
+      )
+    })
   }
 
   if (live.status !== 'playing') {
