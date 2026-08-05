@@ -42,6 +42,10 @@ export default function Lobby({
   const [busy, setBusy] = useState(false)
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [createdShareUrl, setCreatedShareUrl] = useState<string | null>(null)
+  const [queueState, setQueueState] = useState<
+    'idle' | 'queued' | 'matched'
+  >('idle')
+  const [queueHint, setQueueHint] = useState<string | null>(null)
 
   const fetchLobbies = useCallback(async () => {
     try {
@@ -147,15 +151,127 @@ export default function Lobby({
     }
   }
 
+  const pollMatchmaking = useCallback(async () => {
+    try {
+      const res = await fetch('/api/matchmaking')
+      const data = (await res.json()) as {
+        matchmaking?: {
+          state: string
+          gameId?: string
+          position?: number
+          waitingMs?: number
+        }
+        error?: string
+      }
+      if (!res.ok) {
+        return
+      }
+      const mm = data.matchmaking
+      if (!mm) {
+        return
+      }
+      if (mm.state === 'matched' && mm.gameId) {
+        setQueueState('matched')
+        setQueueHint('Adversaire trouvé !')
+        await fetch('/api/matchmaking', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'ack' }),
+        })
+        onEnterMatch(mm.gameId)
+        return
+      }
+      if (mm.state === 'queued') {
+        setQueueState('queued')
+        setQueueHint(
+          `En file… position ${mm.position ?? '?'}${
+            typeof mm.waitingMs === 'number'
+              ? ` · ${Math.floor(mm.waitingMs / 1000)}s`
+              : ''
+          }`
+        )
+      }
+    } catch {
+      /* ignore poll errors */
+    }
+  }, [onEnterMatch])
+
+  useEffect(() => {
+    if (queueState !== 'queued') {
+      return
+    }
+    const id = window.setInterval(() => void pollMatchmaking(), 1200)
+    return () => window.clearInterval(id)
+  }, [queueState, pollMatchmaking])
+
+  const handleQueueJoin = async () => {
+    setBusy(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/matchmaking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'join' }),
+      })
+      const data = (await res.json()) as {
+        matchmaking?: { state: string; gameId?: string; position?: number }
+        error?: string
+      }
+      if (!res.ok) {
+        setError(data.error ?? 'Matchmaking indisponible.')
+        return
+      }
+      const mm = data.matchmaking
+      if (mm?.state === 'matched' && mm.gameId) {
+        await fetch('/api/matchmaking', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'ack' }),
+        })
+        onEnterMatch(mm.gameId)
+        return
+      }
+      setQueueState('queued')
+      setQueueHint(
+        `En file… position ${mm?.position ?? 1}`
+      )
+    } catch {
+      setError('Impossible de rejoindre la file.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const handleQueueLeave = async () => {
+    setBusy(true)
+    try {
+      await fetch('/api/matchmaking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'leave' }),
+      })
+      setQueueState('idle')
+      setQueueHint(null)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <div className="lobby">
       <div className="lobby__container">
         <h1 className="lobby__title">Lobby PvP</h1>
         <p className="lobby__hint">
-          Crée une partie et partage le lien, ou rejoins un lobby ouvert.
+          Matchmaking rapide, créer une partie et partager le lien, ou rejoindre
+          un lobby ouvert.
         </p>
 
         {error ? <div className="lobby__error">{error}</div> : null}
+        {queueHint ? (
+          <p className="lobby__queue-status" role="status">
+            {queueHint}
+          </p>
+        ) : null}
 
         {createdShareUrl ? (
           <div className="lobby__share">
@@ -167,8 +283,26 @@ export default function Lobby({
         <div className="lobby__actions">
           <button
             type="button"
+            className="lobby__button lobby__button--accent"
+            disabled={busy || queueState === 'queued'}
+            onClick={() => void handleQueueJoin()}
+          >
+            Matchmaking rapide
+          </button>
+          {queueState === 'queued' ? (
+            <button
+              type="button"
+              className="lobby__button"
+              disabled={busy}
+              onClick={() => void handleQueueLeave()}
+            >
+              Quitter la file
+            </button>
+          ) : null}
+          <button
+            type="button"
             className="lobby__button lobby__button--primary"
-            disabled={busy}
+            disabled={busy || queueState === 'queued'}
             onClick={() => void handleCreate()}
           >
             Créer une partie

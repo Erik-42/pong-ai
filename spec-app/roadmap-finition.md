@@ -1,7 +1,7 @@
 # Roadmap de finition — Pong AI
 
 **Objectif** : livrer un produit jouable de bout en bout en production sur `https://pong-ai.basillecorp.dev`  
-**État actuel** : Phases 0–5 ✅. Phase 6 : runbook + smoke prêts ; cutover DNS VPS (domaine encore sur Vercel sans DB).  
+**État actuel** : Phases 0–7 livrées (phase 6 : cutover DNS VPS encore ops).  
 **Dernière mise à jour** : 5 août 2026
 
 ---
@@ -29,7 +29,7 @@ Un utilisateur peut :
 | **4** | Persistance validée ✅ | Moyenne | 0,5–1 j | Phase 1 |
 | **5** | Qualité (tests) ✅ | Moyenne | 1–2 j | Phases 0–1 |
 | **6** | Déploiement production 🟡 | Haute | 1–2 j | Phases 0–5 |
-| **7** | Polish optionnel | Basse | backlog | Après MVP |
+| **7** | Polish optionnel ✅ | Basse | backlog | Après MVP |
 
 **Total MVP livrable (phases 0→6)** : environ **7–12 jours** de travail concentré.
 
@@ -167,15 +167,15 @@ Le backend sait déjà `join` un siège libre ; il manque le parcours UI + valid
 
 ---
 
-## Phase 7 — Polish optionnel *(backlog, hors MVP)*
+## Phase 7 — Polish optionnel *(backlog)* ✅
 
-- [ ] Redis / store partagé si plusieurs workers Node
-- [ ] Interpolation / prédiction client pour fluidifier le rendu
-- [ ] Matchmaking automatique (file d’attente)
-- [ ] Sons / particules rétro
-- [ ] Thèmes (charte `spec-app/charte graphique/`)
-- [ ] Page légale branchée (CGU / confidentialité déjà draftées)
-- [ ] Preview Vercel documentée comme démo seule (sans realtime critique)
+- [x] Redis / store partagé : **documenté** (`docs/redis-store.md`) — mémoire + 1 process reste le défaut
+- [x] Interpolation / prédiction client : déjà dans `PongGame` (`smoothLiveState`) — conservé
+- [x] Matchmaking automatique : file `/api/matchmaking` + bouton lobby
+- [x] Sons / particules rétro : Web Audio + bursts canvas (toggle Sons ON/OFF)
+- [x] Thèmes charte : Classic / Light (`ThemeToggle`, `data-theme`)
+- [x] Pages légales branchées : `/legal/cgu`, `/legal/confidentialite` + footer
+- [x] Preview Vercel documentée : `docs/vercel-preview.md`
 
 ---
 

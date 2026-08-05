@@ -6,6 +6,19 @@ import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch'
 import MatchStatus from '@/components/MatchStatus/MatchStatus'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
+import {
+  isSfxEnabled,
+  playMatchEnd,
+  playScore,
+  playWallHit,
+  setSfxEnabled,
+} from '@/lib/client/sound-fx'
+import {
+  drawParticles,
+  spawnBurst,
+  stepParticles,
+  type Particle,
+} from '@/components/PongGame/game-fx'
 
 interface PongGameProps {
   /** Toujours fourni : la physique locale sans gameId a été retirée. */
@@ -120,7 +133,8 @@ function drawServerFrame(
   ctx: CanvasRenderingContext2D,
   canvas: HTMLCanvasElement,
   live: MatchRuntimeState,
-  paused: boolean
+  paused: boolean,
+  particles: Particle[]
 ) {
   const w = canvas.width
   const h = canvas.height
@@ -158,8 +172,12 @@ function drawServerFrame(
   ctx.arc(live.ball.x, live.ball.y, live.ball.radius, 0, Math.PI * 2)
   ctx.fill()
 
+  stepParticles(particles)
+  drawParticles(ctx, particles)
+
   ctx.font = '48px monospace'
   ctx.textAlign = 'center'
+  ctx.fillStyle = '#fff'
   ctx.fillText(
     `${live.score.left}     ${live.score.right}`,
     w / 2,
@@ -271,6 +289,12 @@ export default function PongGame({
   const keysRef = useRef({ w: false, s: false, up: false, down: false })
   const finishSentRef = useRef(false)
   const hadMatchRef = useRef(false)
+  const particlesRef = useRef<Particle[]>([])
+  const lastScoreRef = useRef({ left: 0, right: 0 })
+  const scorePrimedRef = useRef(false)
+  const lastBallYRef = useRef<number | null>(null)
+  const endSoundPlayedRef = useRef(false)
+  const [sfxOn, setSfxOn] = useState(true)
 
   const { match, liveRef, transport, loadError } = useLiveMatch(gameId)
   const humanSideRef = useRef<'left' | 'right' | null>(null)
@@ -297,6 +321,10 @@ export default function PongGame({
   soloHumanRef.current = soloHuman
 
   useEffect(() => {
+    setSfxOn(isSfxEnabled())
+  }, [])
+
+  useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) {
       return
@@ -319,7 +347,13 @@ export default function PongGame({
           soloHuman: soloHumanRef.current,
           keys: keysRef.current,
         })
-        drawServerFrame(ctx, canvas, smoothed, isPausedRef.current)
+        drawServerFrame(
+          ctx,
+          canvas,
+          smoothed,
+          isPausedRef.current,
+          particlesRef.current
+        )
       } else {
         ctx.fillStyle = '#000'
         ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -336,6 +370,57 @@ export default function PongGame({
     // liveRef est une ref stable — volontairement omis des deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId])
+
+  useEffect(() => {
+    if (!match) {
+      return
+    }
+    if (!scorePrimedRef.current) {
+      lastScoreRef.current = {
+        left: match.score.left,
+        right: match.score.right,
+      }
+      scorePrimedRef.current = true
+      lastBallYRef.current = match.ball.y
+      return
+    }
+    const prev = lastScoreRef.current
+    if (
+      match.score.left !== prev.left ||
+      match.score.right !== prev.right
+    ) {
+      const scoredLeft = match.score.left > prev.left
+      spawnBurst(
+        particlesRef.current,
+        scoredLeft ? match.width * 0.75 : match.width * 0.25,
+        match.height / 2,
+        18
+      )
+      playScore()
+      lastScoreRef.current = {
+        left: match.score.left,
+        right: match.score.right,
+      }
+    }
+
+    const by = match.ball.y
+    const prevY = lastBallYRef.current
+    if (
+      prevY !== null &&
+      ((prevY > match.ball.radius + 2 && by <= match.ball.radius + 2) ||
+        (prevY < match.height - match.ball.radius - 2 &&
+          by >= match.height - match.ball.radius - 2))
+    ) {
+      playWallHit()
+    }
+    lastBallYRef.current = by
+
+    if (match.status === 'finished' && !endSoundPlayedRef.current) {
+      endSoundPlayedRef.current = true
+      playMatchEnd()
+      spawnBurst(particlesRef.current, match.width / 2, match.height / 2, 28)
+    }
+  }, [match])
 
   useEffect(() => {
     if (!humanSide) {
@@ -392,8 +477,18 @@ export default function PongGame({
   useEffect(() => {
     finishSentRef.current = false
     hadMatchRef.current = false
+    endSoundPlayedRef.current = false
+    scorePrimedRef.current = false
+    lastScoreRef.current = { left: 0, right: 0 }
+    lastBallYRef.current = null
+    particlesRef.current = []
   }, [gameId])
 
+  const toggleSfx = () => {
+    const next = !sfxOn
+    setSfxOn(next)
+    setSfxEnabled(next)
+  }
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (applyKeyEvent(keysRef.current, e, true)) {
@@ -468,6 +563,14 @@ export default function PongGame({
               {demoRestarting ? 'Relance…' : 'Nouvelle partie'}
             </button>
           ) : null}
+          <button
+            type="button"
+            className="pong-game__sfx-button"
+            onClick={toggleSfx}
+            aria-pressed={sfxOn}
+          >
+            {sfxOn ? 'Sons ON' : 'Sons OFF'}
+          </button>
         </div>
         <div className="pong-game__meta">
           <span className="pong-game__badge">{transportLabel}</span>

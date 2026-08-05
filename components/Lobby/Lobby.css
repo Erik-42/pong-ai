@@ -119,6 +119,23 @@
   border-color: var(--color-brand-neon);
 }
 
+.lobby__button--accent {
+  background-color: var(--color-accent);
+  color: #000;
+  border-color: var(--color-accent);
+}
+
+.lobby__queue-status {
+  margin: 0 auto 1rem;
+  padding: 0.65rem 0.9rem;
+  max-width: 100%;
+  border: 1px solid var(--color-accent);
+  border-radius: var(--radius-sm);
+  color: var(--color-accent);
+  font-family: var(--font-terminal), var(--font-vt323), monospace;
+  font-size: 1.15rem;
+}
+
 .lobby__button--small {
   min-width: auto;
   padding: 0.45rem 0.75rem;

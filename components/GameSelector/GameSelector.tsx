@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import Lobby from '@/components/Lobby/Lobby'
 import MatchResult from '@/components/MatchResult/MatchResult'
 import PongGame from '@/components/PongGame/PongGame'
+import ThemeToggle from '@/components/ThemeToggle/ThemeToggle'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import Stats from '@/components/Stats/Stats'
 import './GameSelector.css'
@@ -390,6 +391,10 @@ export default function GameSelector() {
     <div className="game-selector">
       <div className="game-selector__container">
         <h1 className="game-selector__title">PONG AI</h1>
+
+        <div className="game-selector__toolbar">
+          <ThemeToggle />
+        </div>
 
         {status !== 'authenticated' ? (
           <div className="game-selector__demo-cta">

@@ -15,6 +15,6 @@ Stratégie realtime MVP : **Pusher** (optionnel) + **polling HTTP** en filet.
 | `/api/games/[id]` | DELETE | Oui si humains | Participant ; IA-only OK anonyme |
 | `/api/results` | GET | **Oui** | Historique du user connecté |
 | `/api/leaderboard` | GET | Non | Top public (username + points) |
-| `/api/ai/stats` | GET | Non | Agrégats IA publics |
+| `/api/matchmaking` | GET/POST | **Oui** | File PvP rapide (`join` / `leave` / `ack`) |
 
 \* Connaître l’id de partie suffit pour poller (lien d’invitation). Ne pas lister tous les matchs live.

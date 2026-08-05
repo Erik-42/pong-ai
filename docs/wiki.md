@@ -32,6 +32,8 @@ Contrôles : **W/S** (gauche), **flèches** (droite), **Espace** pause.
 - Domaine : https://pong-ai.basillecorp.dev
 - Runbook : [`docs/runbook-production.md`](./runbook-production.md)
 - Smoke : [`docs/smoke-prod.md`](./smoke-prod.md)
+- Redis (design) : [`docs/redis-store.md`](./redis-store.md)
+- Vercel démo : [`docs/vercel-preview.md`](./vercel-preview.md)
 
 ## Docs utiles
 
@@ -41,4 +43,6 @@ Contrôles : **W/S** (gauche), **flèches** (droite), **Espace** pause.
 | `docs/api-access.md` | Matrice auth API |
 | `docs/smoke-persistence.md` | Smoke DB locale |
 | `docs/smoke-prod.md` | Smoke HTTPS prod |
+| `docs/redis-store.md` | Store partagé multi-workers |
+| `docs/vercel-preview.md` | Limites preview Vercel |
 | `spec-app/roadmap-finition.md` | Phases de finition |

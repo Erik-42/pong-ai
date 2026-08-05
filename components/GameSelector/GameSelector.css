@@ -14,13 +14,19 @@
   font-family: var(--font-press-start), 'Press Start 2P', monospace;
   font-size: clamp(1.75rem, 5vw, 3.25rem);
   line-height: 1.2;
-  margin-bottom: 3rem;
+  margin-bottom: 1.25rem;
   color: var(--color-text-main);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   text-shadow:
     0 0 1px var(--color-text-main),
     0 0 14px rgba(162, 209, 73, 0.35);
+}
+
+.game-selector__toolbar {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 2rem;
 }
 
 .game-selector__container:has(.game-selector__demo-cta) .game-selector__title {

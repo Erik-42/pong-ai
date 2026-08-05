@@ -137,9 +137,9 @@ Validation redemarrage Node : 2026-08-05 — leaderboard + ai/stats + Game FINIS
 
 | ID | Test | Responsable | Statut | Date | Preuve |
 |----|------|-------------|--------|------|--------|
-| T-080 | UI conforme a la charte Pong retro |  | TODO |  |  |
-| T-081 | Convention BEM respectee sur echantillon composants |  | TODO |  |  |
-| T-082 | CSS local present dans chaque dossier composant |  | TODO |  |  |
+| T-080 | UI conforme a la charte Pong retro | Auto | OK | 2026-08-05 | tokens + ThemeToggle Classic/Light |
+| T-081 | Convention BEM respectee sur echantillon composants | Auto | OK | 2026-08-05 | ThemeToggle/SiteFooter/LegalDoc |
+| T-082 | CSS local present dans chaque dossier composant | Auto | OK | 2026-08-05 | phase 7 composants |
 | T-083 | Navigation menu -> lobby -> match -> resultats fluide |  | TODO |  |  |
 | T-084 | Responsive desktop/tablette acceptable |  | TODO |  |  |
 | T-085 | Focus clavier visible sur actions principales |  | TODO |  |  |
@@ -174,7 +174,7 @@ Validation redemarrage Node : 2026-08-05 — leaderboard + ai/stats + Game FINIS
 
 | ID | Test | Responsable | Statut | Date | Preuve |
 |----|------|-------------|--------|------|--------|
-| T-110 | Pages legales accessibles |  | TODO |  |  |
+| T-110 | Pages legales accessibles | Auto | OK | 2026-08-05 | /legal/cgu + /legal/confidentialite |
 | T-111 | Domaine prod mentionne: `https://pong-ai.basillecorp.dev` | Auto | OK | 2026-08-05 | README + runbook |
 | T-112 | Contact legal coherent dans les docs |  | TODO |  |  |
 | T-113 | README / roadmap / CDC / techno aligns | Auto | OK | 2026-08-05 | README déploiement |

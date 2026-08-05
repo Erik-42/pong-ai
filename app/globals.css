@@ -19,6 +19,9 @@
   --font-inter: 'Inter', system-ui, sans-serif;
   --font-press-start: 'Press Start 2P', ui-monospace, monospace;
   --font-vt323: 'VT323', ui-monospace, 'Courier New', monospace;
+  --font-title: var(--font-press-start);
+  --font-body: var(--font-inter);
+  --font-terminal: var(--font-vt323);
 }
 
 * {
@@ -27,12 +30,27 @@
   box-sizing: border-box;
 }
 
+html,
 body {
-  font-family: var(--font-inter);
+  min-height: 100%;
+}
+
+body {
+  font-family: var(--font-body), var(--font-inter), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   background-color: var(--color-bg);
   color: var(--color-text-main);
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell__main {
+  flex: 1 0 auto;
 }
 
 /* Thème clair optionnel (data-theme sur <html>) — spec charte */
