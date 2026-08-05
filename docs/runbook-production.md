@@ -14,7 +14,11 @@ Stack : Next.js (`next start`) + PostgreSQL + Nginx (TLS) + PM2 ou systemd.
 - Nginx + Certbot (Let’s Encrypt)
 - Accès SSH + pare-feu : **22**, **80**, **443** ouverts ; **ne pas** exposer le port Node publiquement
 
-Répertoire suggéré : `/opt/pong-ai`
+Répertoire suggéré : `/home/leonard/pong-ai` (VPS actuel) ou `/opt/pong-ai`
+
+**VPS Basillecorp (réf.)** : `leonard@51.79.73.228` port SSH **22021**  
+App : PM2 `pong-ai` sur port **3010** · Postgres Docker `pong-ai-postgres` sur `127.0.0.1:5433`  
+Nginx : `sudo bash /home/leonard/install-pong-nginx.sh` (après DNS A → VPS)
 
 ---
 

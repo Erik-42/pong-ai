@@ -10,6 +10,8 @@ const loginSchema = z.object({
 })
 
 export const authOptions: NextAuthOptions = {
+  // Obligatoire en production (Vercel / VPS). Sans ça → error=Configuration.
+  secret: process.env.NEXTAUTH_SECRET,
   session: {
     strategy: 'jwt',
   },
