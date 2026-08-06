@@ -205,7 +205,7 @@ function drawServerFrame(
 }
 
 const TICK_MS = 1000 / 60
-const HUMAN_RECONCILE_PX = 28
+const MAX_FRAME_DT_MS = 32
 
 type PaddleSnapshot = {
   updatedAt: number
@@ -219,7 +219,9 @@ type SmoothingState = {
   snapLeftY: number
   snapRightY: number
   prev: PaddleSnapshot | null
+  /** Position affichée de la raquette locale — jamais resynchronisée pendant le jeu. */
   humanY: number | null
+  humanSide: 'left' | 'right' | null
 }
 
 function clampPaddleY(y: number, paddle: { height: number }, height: number) {
@@ -234,6 +236,7 @@ function noteSnapshot(state: SmoothingState, live: MatchRuntimeState) {
     state.snapRightY = live.paddles.right.y
     state.prev = null
     state.humanY = null
+    state.humanSide = null
     return
   }
 
@@ -294,6 +297,7 @@ function smoothLiveState(
   live: MatchRuntimeState,
   opts: {
     now: number
+    dtMs: number
     humanSide: 'left' | 'right' | null
     soloHuman: boolean
     keys: { w: boolean; s: boolean; up: boolean; down: boolean }
@@ -304,6 +308,7 @@ function smoothLiveState(
 
   const elapsed = Math.max(0, opts.now - live.updatedAt)
   const frames = Math.min(elapsed / TICK_MS, 5)
+  const dtMs = Math.min(Math.max(opts.dtMs, 0), MAX_FRAME_DT_MS)
 
   const paddles = {
     left: { ...live.paddles.left },
@@ -318,22 +323,25 @@ function smoothLiveState(
         opts.soloHuman
       )
       const paddle = paddles[side]
-      const serverY = live.paddles[side].y
 
-      if (state.humanY === null || Math.abs(state.humanY - serverY) > HUMAN_RECONCILE_PX) {
-        state.humanY = serverY
+      // Init une seule fois ; ensuite affichage 100 % local (sinon latence = saccades).
+      if (state.humanY === null || state.humanSide !== side) {
+        state.humanY = live.paddles[side].y
+        state.humanSide = side
       }
 
-      let y = state.humanY
-      const step = paddle.speed / 60
-      if (up) {
-        y -= step
-      } else if (down) {
-        y += step
+      if (dtMs > 0) {
+        const step = paddle.speed * (dtMs / TICK_MS)
+        let y = state.humanY
+        if (up && !down) {
+          y -= step
+        } else if (down && !up) {
+          y += step
+        }
+        state.humanY = clampPaddleY(y, paddle, live.height)
       }
-      y = clampPaddleY(y, paddle, live.height)
-      state.humanY = y
-      paddle.y = y
+
+      paddle.y = state.humanY
       return
     }
 
@@ -395,6 +403,7 @@ export default function PongGame({
     snapRightY: 0,
     prev: null,
     humanY: null,
+    humanSide: null,
   })
   isPausedRef.current = isPaused
 
@@ -411,12 +420,13 @@ export default function PongGame({
   const { match, liveRef, transport, loadError } = useLiveMatch(gameId)
   const humanSideRef = useRef<'left' | 'right' | null>(null)
   const soloHumanRef = useRef(false)
+  const userIdRef = useRef(userId)
+  userIdRef.current = userId
 
-  const humanSide = useMemo(
-    () => resolveHumanSide(match ?? liveRef.current, userId),
+  const humanSide = useMemo(() => {
+    return resolveHumanSide(match ?? liveRef.current, userId)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [match, userId]
-  )
+  }, [match, userId, match?.left.userId, match?.right.userId, match?.status])
 
   const soloHuman = useMemo(() => {
     const src = match ?? liveRef.current
@@ -453,9 +463,20 @@ export default function PongGame({
     canvas.height = 600
 
     let raf = 0
-    const loop = () => {
+    let lastTs = 0
+    const loop = (ts: number) => {
+      const dtMs = lastTs === 0 ? TICK_MS : ts - lastTs
+      lastTs = ts
       const snap = liveRef.current
       if (snap) {
+        // Toujours dériver le côté depuis le snapshot live (pas seulement le state React)
+        const sideNow =
+          resolveHumanSide(snap, userIdRef.current) ?? humanSideRef.current
+        const humans =
+          (snap.left.kind === 'human' ? 1 : 0) +
+          (snap.right.kind === 'human' ? 1 : 0)
+        const soloNow = humans === 1
+
         let frame: MatchRuntimeState
         if (isPausedRef.current) {
           if (!pausedFrameRef.current) {
@@ -463,8 +484,9 @@ export default function PongGame({
               snap,
               {
                 now: Date.now(),
-                humanSide: humanSideRef.current,
-                soloHuman: soloHumanRef.current,
+                dtMs: 0,
+                humanSide: sideNow,
+                soloHuman: soloNow,
                 keys: keysRef.current,
               },
               smoothStateRef.current
@@ -477,8 +499,9 @@ export default function PongGame({
             snap,
             {
               now: Date.now(),
-              humanSide: humanSideRef.current,
-              soloHuman: soloHumanRef.current,
+              dtMs,
+              humanSide: sideNow,
+              soloHuman: soloNow,
               keys: keysRef.current,
             },
             smoothStateRef.current
@@ -573,14 +596,17 @@ export default function PongGame({
     }
     let last = { up: false, down: false }
     let lastSentAt = 0
-    const HEARTBEAT_MS = 200
+    const HEARTBEAT_MS = 120
 
-    const id = window.setInterval(() => {
+    const flush = () => {
       if (isPausedRef.current) {
         return
       }
-      const side = humanSide
-      const { up, down } = readInputForSide(side, keysRef.current, soloHuman)
+      const { up, down } = readInputForSide(
+        humanSide,
+        keysRef.current,
+        soloHuman
+      )
       const changed = up !== last.up || down !== last.down
       const held = up || down
       const dueHeartbeat = held && Date.now() - lastSentAt >= HEARTBEAT_MS
@@ -592,10 +618,20 @@ export default function PongGame({
       void fetch(`/api/games/${gameId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'input', side, up, down }),
+        body: JSON.stringify({ action: 'input', side: humanSide, up, down }),
       })
-    }, 45)
-    return () => window.clearInterval(id)
+    }
+
+    // Envoi immédiat à l’appui / relâchement (évite l’attente du poll)
+    const onKey = () => flush()
+    window.addEventListener('keydown', onKey)
+    window.addEventListener('keyup', onKey)
+    const id = window.setInterval(flush, 50)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keyup', onKey)
+      window.clearInterval(id)
+    }
   }, [gameId, humanSide, soloHuman])
 
   useEffect(() => {
@@ -638,6 +674,7 @@ export default function PongGame({
       snapRightY: 0,
       prev: null,
       humanY: null,
+      humanSide: null,
     }
     setIsPaused(false)
   }, [gameId])

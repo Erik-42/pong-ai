@@ -38,7 +38,7 @@ export default function Stats() {
   if (isLoading) {
     return (
       <div className="stats stats--collapsed stats--loading">
-        <span className="stats__title">Statistiques des IA</span>
+        <span className="stats__title">Statistiques IA</span>
       </div>
     )
   }
@@ -56,7 +56,7 @@ export default function Stats() {
         aria-controls={panelId}
         onClick={() => setIsOpen((open) => !open)}
       >
-        <span className="stats__title">Statistiques des IA</span>
+        <span className="stats__title">Statistiques IA</span>
         <span className="stats__chevron" aria-hidden="true">
           {isOpen ? '−' : '+'}
         </span>
