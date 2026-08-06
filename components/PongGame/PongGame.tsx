@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './PongGame.css'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
+import { MATCH_COUNTDOWN_MS } from '@/lib/game-pace'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch'
 import MatchStatus from '@/components/MatchStatus/MatchStatus'
 import MatchPlayers from '@/components/MatchPlayers/MatchPlayers'
@@ -139,7 +140,8 @@ function drawServerFrame(
   canvas: HTMLCanvasElement,
   live: MatchRuntimeState,
   paused: boolean,
-  particles: Particle[]
+  particles: Particle[],
+  countdownEndsAt: number | null
 ) {
   const w = canvas.width
   const h = canvas.height
@@ -196,13 +198,13 @@ function drawServerFrame(
     ctx.fillRect(0, 0, w, h)
   }
 
-  const startsAt = live.startsAt
+  const now = Date.now()
   if (
-    startsAt &&
+    countdownEndsAt !== null &&
     live.status === 'playing' &&
-    Date.now() < startsAt
+    now < countdownEndsAt
   ) {
-    const sec = Math.max(1, Math.ceil((startsAt - Date.now()) / 1000))
+    const sec = Math.max(1, Math.ceil((countdownEndsAt - now) / 1000))
     ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
     ctx.fillRect(0, 0, w, h)
     ctx.fillStyle = '#a2d149'
@@ -237,13 +239,47 @@ type SmoothingState = {
   snapLeftY: number
   snapRightY: number
   prev: PaddleSnapshot | null
-  /** Position affichée de la raquette locale — jamais resynchronisée pendant le jeu. */
+  /** Position affichée de la raquette locale — 100 % locale (pas de resync = pas de saccades). */
   humanY: number | null
   humanSide: 'left' | 'right' | null
+  /** Fin locale du 3-2-1 (dérivée du remaining serveur, anti clock-skew). */
+  localCountdownEndsAt: number | null
+  countdownEpoch: number | null
 }
 
 function clampPaddleY(y: number, paddle: { height: number }, height: number) {
   return Math.max(0, Math.min(height - paddle.height, y))
+}
+
+/** Rebond local d’affichage — miroir tolérant du moteur (surtout raquette droite). */
+function applyDisplayPaddleBounce(
+  ball: { x: number; y: number; vx: number; vy: number; radius: number },
+  paddles: MatchRuntimeState['paddles'],
+  width: number
+) {
+  const yMargin = 12
+  ;(['left', 'right'] as const).forEach((side) => {
+    const paddle = paddles[side]
+    const paddleLeft = side === 'left' ? 12 : width - 12 - paddle.width
+    const paddleRight = paddleLeft + paddle.width
+    const r = ball.radius
+    const inY =
+      ball.y >= paddle.y - yMargin &&
+      ball.y <= paddle.y + paddle.height + yMargin
+    if (!inY) {
+      return
+    }
+
+    if (side === 'left') {
+      if (ball.vx < 0 && ball.x - r <= paddleRight) {
+        ball.vx = Math.abs(ball.vx)
+        ball.x = paddleRight + r
+      }
+    } else if (ball.vx > 0 && ball.x + r >= paddleLeft) {
+      ball.vx = -Math.abs(ball.vx)
+      ball.x = paddleLeft - r
+    }
+  })
 }
 
 function noteSnapshot(state: SmoothingState, live: MatchRuntimeState) {
@@ -255,7 +291,19 @@ function noteSnapshot(state: SmoothingState, live: MatchRuntimeState) {
     state.prev = null
     state.humanY = null
     state.humanSide = null
-    return
+    state.localCountdownEndsAt = null
+    state.countdownEpoch = null
+  }
+
+  // 3 s locales pleines à la 1ʳᵉ synchro (ne pas suivre le remaining serveur :
+  // sinon la balle peut bouger pendant que l’overlay affiche encore 2/1).
+  if (
+    live.prepReady &&
+    live.startsAt !== undefined &&
+    state.countdownEpoch !== live.startsAt
+  ) {
+    state.countdownEpoch = live.startsAt
+    state.localCountdownEndsAt = Date.now() + MATCH_COUNTDOWN_MS
   }
 
   if (live.updatedAt === state.snapUpdatedAt) {
@@ -273,6 +321,12 @@ function noteSnapshot(state: SmoothingState, live: MatchRuntimeState) {
   state.snapUpdatedAt = live.updatedAt
   state.snapLeftY = live.paddles.left.y
   state.snapRightY = live.paddles.right.y
+}
+
+function isLocalCountdownActive(state: SmoothingState, now: number) {
+  return (
+    state.localCountdownEndsAt !== null && now < state.localCountdownEndsAt
+  )
 }
 
 function remotePaddleY(
@@ -369,16 +423,29 @@ function smoothLiveState(
 
   if (
     live.status !== 'playing' ||
-    (live.startsAt !== undefined && opts.now < live.startsAt)
+    !live.prepReady ||
+    isLocalCountdownActive(state, opts.now) ||
+    (live.startsAt !== undefined &&
+      state.localCountdownEndsAt === null &&
+      opts.now < live.startsAt)
   ) {
     return {
       ...live,
+      // Force le centre tant que le 3-2-1 local tourne (évite balle serveur anticipée).
+      ball: isLocalCountdownActive(state, opts.now)
+        ? {
+            ...live.ball,
+            x: live.width / 2,
+            y: live.height / 2,
+          }
+        : live.ball,
       paddles,
     }
   }
 
   let ballX = live.ball.x + live.ball.vx * frames
   let ballY = live.ball.y + live.ball.vy * frames
+  let vx = live.ball.vx
   let vy = live.ball.vy
 
   // Rebonds haut/bas approximatifs pour éviter que la balle « sorte » visuellement.
@@ -390,13 +457,23 @@ function smoothLiveState(
     vy = -Math.abs(vy)
   }
 
+  const displayBall = {
+    x: ballX,
+    y: ballY,
+    vx,
+    vy,
+    radius: live.ball.radius,
+  }
+  applyDisplayPaddleBounce(displayBall, paddles, live.width)
+
   return {
     ...live,
     ball: {
       ...live.ball,
-      x: ballX,
-      y: ballY,
-      vy,
+      x: displayBall.x,
+      y: displayBall.y,
+      vx: displayBall.vx,
+      vy: displayBall.vy,
     },
     paddles,
   }
@@ -426,6 +503,8 @@ export default function PongGame({
     prev: null,
     humanY: null,
     humanSide: null,
+    localCountdownEndsAt: null,
+    countdownEpoch: null,
   })
   isPausedRef.current = isPaused
 
@@ -548,7 +627,8 @@ export default function PongGame({
           canvas,
           frame,
           isPausedRef.current,
-          particlesRef.current
+          particlesRef.current,
+          smoothStateRef.current.localCountdownEndsAt
         )
       } else {
         ctx.fillStyle = '#000'
@@ -712,6 +792,8 @@ export default function PongGame({
       prev: null,
       humanY: null,
       humanSide: null,
+      localCountdownEndsAt: null,
+      countdownEpoch: null,
     }
     setIsPaused(false)
   }, [gameId])

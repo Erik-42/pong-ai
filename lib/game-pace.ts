@@ -9,3 +9,6 @@ export const PONG_PACE = {
   ballServeVy: 2.4,
   paddleSpeed: 6.2,
 } as const
+
+/** Compte à rebours avant le lancement de la balle (tous modes). */
+export const MATCH_COUNTDOWN_MS = 3000

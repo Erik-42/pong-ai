@@ -71,5 +71,9 @@ export interface MatchRuntimeState {
   lastSpectatorAt: number
   /** Horodatage avant lequel la balle ne bouge pas (compte à rebours). */
   startsAt?: number
+  /** True une fois le compte à rebours armé pour le client (évite double réarmement). */
+  prepReady?: boolean
+  /** Ms restantes avant le coup d’envoi (relatif, anti-décalage d’horloge client). */
+  countdownRemainingMs?: number
   maxScore: number
 }

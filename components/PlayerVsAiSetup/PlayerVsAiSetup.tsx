@@ -6,17 +6,18 @@ import {
   findAiOption,
   resolveAiId,
 } from '@/lib/client/ai-options'
+import SidePicker, { type PlaySide } from '@/components/SidePicker/SidePicker'
 import './PlayerVsAiSetup.css'
 
 type PlayerVsAiSetupProps = {
   initialOpponent?: string
   busy?: boolean
   onBack: () => void
-  onConfirm: (opponentAi: string) => void
+  onConfirm: (opponentAi: string, creatorSide: PlaySide) => void
 }
 
 /**
- * Écran de sélection de l’adversaire IA pour Joueur vs IA.
+ * Écran de sélection de l’adversaire IA et du côté pour Joueur vs IA.
  */
 export default function PlayerVsAiSetup({
   initialOpponent,
@@ -27,24 +28,32 @@ export default function PlayerVsAiSetup({
   const [opponentAi, setOpponentAi] = useState(() =>
     resolveAiId(initialOpponent, 'chaser')
   )
+  const [creatorSide, setCreatorSide] = useState<PlaySide>('left')
 
   const opponent = useMemo(() => findAiOption(opponentAi), [opponentAi])
+  const opponentSideLabel = creatorSide === 'left' ? 'droite' : 'gauche'
 
   return (
     <div className="player-vs-ai-setup">
       <div className="player-vs-ai-setup__container">
         <h1 className="player-vs-ai-setup__title">Joueur vs IA</h1>
         <p className="player-vs-ai-setup__hint">
-          Choisis contre quelle IA tu veux jouer. Tu contrôles la raquette
-          gauche.
+          Choisis ton côté et l’IA adverse.
         </p>
+
+        <SidePicker
+          value={creatorSide}
+          disabled={busy}
+          name="pvia-side"
+          onChange={setCreatorSide}
+        />
 
         <div className="player-vs-ai-setup__side">
           <label
             className="player-vs-ai-setup__label"
             htmlFor="player-vs-ai-opponent"
           >
-            Adversaire (raquette droite)
+            Adversaire (raquette {opponentSideLabel})
           </label>
           <select
             id="player-vs-ai-opponent"
@@ -63,7 +72,9 @@ export default function PlayerVsAiSetup({
         </div>
 
         <p className="player-vs-ai-setup__matchup" role="status">
-          Toi vs {opponent.name}
+          {creatorSide === 'left'
+            ? `Toi vs ${opponent.name}`
+            : `${opponent.name} vs Toi`}
         </p>
 
         <div className="player-vs-ai-setup__actions">
@@ -79,7 +90,7 @@ export default function PlayerVsAiSetup({
             type="button"
             className="player-vs-ai-setup__button"
             disabled={busy}
-            onClick={() => onConfirm(opponentAi)}
+            onClick={() => onConfirm(opponentAi, creatorSide)}
           >
             {busy ? 'Création…' : 'Lancer'}
           </button>

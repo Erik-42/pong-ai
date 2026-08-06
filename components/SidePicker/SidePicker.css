@@ -1,0 +1,83 @@
+.side-picker {
+  margin: 0 0 1.25rem;
+  padding: 0.85rem 1rem 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  text-align: left;
+}
+
+.side-picker__legend {
+  padding: 0 0.35rem;
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  color: var(--color-brand-neon);
+}
+
+.side-picker__options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+}
+
+.side-picker__option {
+  display: block;
+  cursor: pointer;
+}
+
+.side-picker__input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.side-picker__card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.75rem 0.5rem;
+  min-height: 44px;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text-main);
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.side-picker__input:checked + .side-picker__card {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.2);
+}
+
+.side-picker__input:focus-visible + .side-picker__card {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.side-picker__title {
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.side-picker__hint {
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  font-size: 1rem;
+  color: var(--color-text-muted);
+}
+
+.side-picker__input:checked + .side-picker__card .side-picker__hint {
+  color: var(--color-accent);
+}
+
+.side-picker:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

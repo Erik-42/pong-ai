@@ -16,6 +16,7 @@ import {
   createGameBodySchema,
   updateGameBodySchema,
 } from '@/lib/server/games/schemas'
+import { armMatchCountdown, refreshCountdownRemaining } from '@/lib/server/game-engine/countdown'
 
 const modeMap: Record<string, GameMode> = {
   'player-vs-player': GameMode.PLAYER_VS_PLAYER,
@@ -89,19 +90,24 @@ export async function listOpenLobbies(): Promise<
 
   const lobbies: OpenLobbySummary[] = games.flatMap((game) => {
     const live = matchStore.get(game.id)
-    const rightFree =
-      live?.status === 'waiting' &&
-      live.right.kind === 'human' &&
-      !live.right.userId
-    if (!rightFree) {
+    if (!live || live.status !== 'waiting') {
       return []
     }
-    const left = game.participants.find((p) => p.side === PlayerSide.LEFT)
+    const leftFree = live.left.kind === 'human' && !live.left.userId
+    const rightFree = live.right.kind === 'human' && !live.right.userId
+    // Une place libre exactement
+    if (leftFree === rightFree) {
+      return []
+    }
+    const hostSide = leftFree ? 'right' : 'left'
+    const hostFromDb = game.participants.find(
+      (p) => p.side === (hostSide === 'left' ? PlayerSide.LEFT : PlayerSide.RIGHT)
+    )
     return [
       {
         id: game.id,
-        hostUsername: left?.user?.username ?? null,
-        hostUserId: left?.userId ?? live.left.userId ?? null,
+        hostUsername: hostFromDb?.user?.username ?? null,
+        hostUserId: hostFromDb?.userId ?? live[hostSide].userId ?? null,
         createdAt: game.createdAt,
         sharePath: `/?gameId=${game.id}`,
       },
@@ -125,27 +131,71 @@ export async function createGame(
     return err(400, 'Payload invalide.')
   }
 
-  const { mode, player1AI, player2AI } = parsed.data
-  const leftIsAi = player1AI !== 'player'
-  const rightIsAi = player2AI !== 'player'
+  const { mode, player1AI, player2AI, creatorSide } = parsed.data
 
-  if ((!leftIsAi || !rightIsAi) && !userId) {
-    return err(401, 'Connexion requise pour ce mode de jeu.')
-  }
-
+  // Mapping côtés : pour PvAI/PvP le créateur choisit sa raquette.
+  let leftKind: 'human' | 'ai'
+  let rightKind: 'human' | 'ai'
+  let leftAi: typeof player1AI | undefined
+  let rightAi: typeof player2AI | undefined
   let leftUserId: string | undefined
   let rightUserId: string | undefined
 
-  if (!leftIsAi) {
-    leftUserId = userId
-  }
-  if (!rightIsAi) {
-    if (mode === 'player-vs-player') {
-      rightUserId = undefined
-    } else {
+  if (mode === 'player-vs-ai') {
+    const opponentAi =
+      player1AI !== 'player'
+        ? player1AI
+        : player2AI !== 'player'
+          ? player2AI
+          : 'chaser'
+    if (!userId) {
+      return err(401, 'Connexion requise pour ce mode de jeu.')
+    }
+    if (creatorSide === 'right') {
+      leftKind = 'ai'
+      rightKind = 'human'
+      leftAi = opponentAi
+      rightAi = undefined
+      leftUserId = undefined
       rightUserId = userId
+    } else {
+      leftKind = 'human'
+      rightKind = 'ai'
+      leftAi = undefined
+      rightAi = opponentAi
+      leftUserId = userId
+      rightUserId = undefined
+    }
+  } else if (mode === 'player-vs-player') {
+    if (!userId) {
+      return err(401, 'Connexion requise pour ce mode de jeu.')
+    }
+    leftKind = 'human'
+    rightKind = 'human'
+    leftAi = undefined
+    rightAi = undefined
+    if (creatorSide === 'right') {
+      leftUserId = undefined
+      rightUserId = userId
+    } else {
+      leftUserId = userId
+      rightUserId = undefined
+    }
+  } else {
+    // ai-vs-ai / ai-auto
+    leftKind = player1AI === 'player' ? 'human' : 'ai'
+    rightKind = player2AI === 'player' ? 'human' : 'ai'
+    leftAi = leftKind === 'ai' ? player1AI : undefined
+    rightAi = rightKind === 'ai' ? player2AI : undefined
+    leftUserId = leftKind === 'human' ? userId : undefined
+    rightUserId = rightKind === 'human' ? userId : undefined
+    if ((leftKind === 'human' || rightKind === 'human') && !userId) {
+      return err(401, 'Connexion requise pour ce mode de jeu.')
     }
   }
+
+  const leftIsAi = leftKind === 'ai'
+  const rightIsAi = rightKind === 'ai'
 
   const dbMode = modeMap[mode]
   const initialStatus =
@@ -160,12 +210,18 @@ export async function createGame(
           {
             side: PlayerSide.LEFT,
             userId: leftIsAi ? null : leftUserId ?? null,
-            aiType: leftIsAi ? aiMap[player1AI as keyof typeof aiMap] : null,
+            aiType:
+              leftIsAi && leftAi && leftAi !== 'player'
+                ? aiMap[leftAi as keyof typeof aiMap]
+                : null,
           },
           {
             side: PlayerSide.RIGHT,
             userId: rightIsAi ? null : rightUserId ?? null,
-            aiType: rightIsAi ? aiMap[player2AI as keyof typeof aiMap] : null,
+            aiType:
+              rightIsAi && rightAi && rightAi !== 'player'
+                ? aiMap[rightAi as keyof typeof aiMap]
+                : null,
           },
         ],
       },
@@ -176,14 +232,16 @@ export async function createGame(
   const liveMatch = matchStore.create({
     id: game.id,
     mode,
-    leftKind: leftIsAi ? 'ai' : 'human',
-    rightKind: rightIsAi ? 'ai' : 'human',
-    leftAiType: leftIsAi
-      ? (player1AI as 'random' | 'chaser' | 'predictive' | 'perfect')
-      : undefined,
-    rightAiType: rightIsAi
-      ? (player2AI as 'random' | 'chaser' | 'predictive' | 'perfect')
-      : undefined,
+    leftKind,
+    rightKind,
+    leftAiType:
+      leftIsAi && leftAi && leftAi !== 'player'
+        ? (leftAi as 'random' | 'chaser' | 'predictive' | 'perfect')
+        : undefined,
+    rightAiType:
+      rightIsAi && rightAi && rightAi !== 'player'
+        ? (rightAi as 'random' | 'chaser' | 'predictive' | 'perfect')
+        : undefined,
     leftUserId,
     rightUserId,
   })
@@ -215,6 +273,8 @@ export async function getGameById(
   const liveMatch = matchStore.get(gameId)
   if (liveMatch) {
     liveMatch.lastSpectatorAt = Date.now()
+    armMatchCountdown(liveMatch)
+    refreshCountdownRemaining(liveMatch)
   }
 
   return {

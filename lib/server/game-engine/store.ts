@@ -1,4 +1,5 @@
 import { GameEngine } from '@/lib/server/game-engine/engine'
+import { startMatchCountdown } from '@/lib/server/game-engine/countdown'
 import type {
   AIType,
   GameMode,
@@ -43,8 +44,15 @@ class MatchStore {
 
     if (payload.mode === 'player-vs-player') {
       match.status = 'waiting'
+      // Compte à rebours seulement quand les 2 joueurs sont prêts.
+      match.startsAt = undefined
+      match.prepReady = false
     } else {
       match.status = 'playing'
+      // startsAt déjà posé ; armé à la 1ʳᵉ synchro client (getGameById).
+      match.prepReady = false
+      match.startsAt = undefined
+      match.countdownRemainingMs = 0
     }
 
     this.matches.set(match.id, match)
@@ -78,7 +86,7 @@ class MatchStore {
 
     if (match.left.userId && match.right.userId) {
       match.status = 'playing'
-      match.startsAt = Date.now() + 3000
+      startMatchCountdown(match)
     }
 
     return match

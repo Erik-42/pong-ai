@@ -14,6 +14,8 @@ function makePlayingMatch(engine: GameEngine, maxScore = 7): MatchRuntimeState {
     right: { kind: 'ai', aiType: 'chaser' },
   })
   state.status = 'playing'
+  state.startsAt = Date.now() - 1000
+  state.prepReady = true
   return state
 }
 
@@ -67,6 +69,8 @@ describe('GameEngine', () => {
 
   it('marque un point quand la balle sort à gauche', () => {
     const state = makePlayingMatch(engine)
+    state.ball.y = 10
+    state.paddles.left.y = 400
     state.ball.x = -1
     state.ball.vx = -PONG_PACE.ballInitialVx
     engine.tick(state)
@@ -77,12 +81,75 @@ describe('GameEngine', () => {
   it('termine la partie au score max', () => {
     const state = makePlayingMatch(engine, 2)
     state.score.left = 1
+    // Hors zone raquette pour ne pas rebondir avant le point
+    state.ball.y = 10
+    state.paddles.right.y = 400
     state.ball.x = 801
     state.ball.vx = PONG_PACE.ballInitialVx
     engine.tick(state)
     expect(state.score.left).toBe(2)
     expect(state.status).toBe('finished')
     expect(state.winner).toBe('left')
+  })
+
+  it('rebondit sur la raquette droite (humain à droite)', () => {
+    const state = makePlayingMatch(engine)
+    state.left = { kind: 'ai', aiType: 'chaser' }
+    state.right = { kind: 'human', userId: 'u1' }
+    state.ball.x = 760
+    state.ball.y = 300
+    state.ball.vx = PONG_PACE.ballInitialVx
+    state.ball.vy = 0
+    state.paddles.right.y = 250
+    for (let i = 0; i < 40; i++) {
+      engine.tick(state)
+    }
+    expect(state.ball.vx).toBeLessThan(0)
+    expect(state.score.left).toBe(0)
+    expect(state.ball.x).toBeLessThan(state.width)
+  })
+
+  it('rebondit vers l’adversaire au contact de la raquette gauche', () => {
+    const state = makePlayingMatch(engine)
+    state.ball.x = 40
+    state.ball.y = 300
+    state.ball.vx = -PONG_PACE.ballInitialVx
+    state.ball.vy = 1.5
+    state.paddles.left.y = 250
+    for (let i = 0; i < 20; i++) {
+      engine.tick(state)
+    }
+    expect(state.ball.vx).toBeGreaterThan(0)
+    expect(state.score.right).toBe(0)
+    expect(state.ball.x).toBeGreaterThan(24)
+  })
+
+  it('ne marque pas le même tick qu’un rebond droite (anti-tunnel)', () => {
+    const state = makePlayingMatch(engine)
+    state.ball.x = 790
+    state.ball.y = 300
+    state.ball.vx = 12
+    state.ball.vy = 0
+    state.paddles.right.y = 250
+    engine.tick(state)
+    expect(state.ball.vx).toBeLessThan(0)
+    expect(state.score.left).toBe(0)
+    expect(state.ball.x).toBeLessThan(state.width)
+  })
+
+  it('rattrape un tunnel profond sur la raquette droite', () => {
+    const state = makePlayingMatch(engine)
+    state.left = { kind: 'ai', aiType: 'chaser' }
+    state.right = { kind: 'human', userId: 'u1' }
+    // Balle déjà derrière la face, encore dans le terrain
+    state.ball.x = 795
+    state.ball.y = 280
+    state.ball.vx = 6
+    state.ball.vy = 0
+    state.paddles.right.y = 250
+    engine.tick(state)
+    expect(state.ball.vx).toBeLessThan(0)
+    expect(state.score.left).toBe(0)
   })
 
   it('ignore les inputs si la partie est finished', () => {

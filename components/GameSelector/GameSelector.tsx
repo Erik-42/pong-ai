@@ -198,11 +198,14 @@ export default function GameSelector() {
     }
   }
 
-  const handleConfirmPlayerVsAi = async (opponentAi: string) => {
+  const handleConfirmPlayerVsAi = async (
+    opponentAi: string,
+    creatorSide: 'left' | 'right' = 'left'
+  ) => {
     setAiSetupBusy(true)
     setMenuError(null)
-    setPlayer1AI('player')
-    setPlayer2AI(opponentAi)
+    setPlayer1AI(creatorSide === 'left' ? 'player' : opponentAi)
+    setPlayer2AI(creatorSide === 'left' ? opponentAi : 'player')
 
     try {
       const response = await fetch('/api/games', {
@@ -210,8 +213,9 @@ export default function GameSelector() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode: 'player-vs-ai',
-          player1AI: 'player',
-          player2AI: opponentAi,
+          player1AI: creatorSide === 'left' ? 'player' : opponentAi,
+          player2AI: creatorSide === 'left' ? opponentAi : 'player',
+          creatorSide,
         }),
       })
       const data = await response.json().catch(() => ({}))
@@ -397,7 +401,7 @@ export default function GameSelector() {
         const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'join', side: 'right' }),
+          body: JSON.stringify({ action: 'join' }),
         })
         const data = (await res.json()) as { error?: string }
         if (!res.ok) {
@@ -445,8 +449,8 @@ export default function GameSelector() {
         initialOpponent={player2AI === 'player' ? 'chaser' : player2AI}
         busy={aiSetupBusy}
         onBack={handleBack}
-        onConfirm={(opponentAi) => {
-          void handleConfirmPlayerVsAi(opponentAi)
+        onConfirm={(opponentAi, creatorSide) => {
+          void handleConfirmPlayerVsAi(opponentAi, creatorSide)
         }}
       />
     )

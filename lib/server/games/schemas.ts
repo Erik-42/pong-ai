@@ -8,6 +8,8 @@ export const createGameBodySchema = z.object({
   player2AI: z
     .enum(['player', 'random', 'chaser', 'predictive', 'perfect'])
     .default('player'),
+  /** Côté du créateur (humain) pour PvP / PvAI. */
+  creatorSide: z.enum(['left', 'right']).optional().default('left'),
 })
 
 export const updateGameBodySchema = z.object({

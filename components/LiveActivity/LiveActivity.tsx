@@ -96,7 +96,7 @@ export default function LiveActivity({
       const res = await fetch(`/api/games/${encodeURIComponent(gameId)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'join', side: 'right' }),
+        body: JSON.stringify({ action: 'join' }),
       })
       const data = (await res.json()) as { error?: string }
       if (!res.ok) {

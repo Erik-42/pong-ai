@@ -100,7 +100,7 @@ export async function joinMatchmaking(
   const gameId = created.data.game.id
   const joined = await updateGame(
     gameId,
-    { action: 'join', side: 'right' },
+    { action: 'join' },
     userId
   )
 

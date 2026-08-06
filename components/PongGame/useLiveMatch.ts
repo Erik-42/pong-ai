@@ -24,6 +24,8 @@ function uiSignature(match: MatchRuntimeState) {
     match.winner ?? '',
     match.left.userId ?? '',
     match.right.userId ?? '',
+    match.startsAt ?? '',
+    match.prepReady ? '1' : '0',
   ].join('|')
 }
 

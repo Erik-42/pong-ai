@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
+import SidePicker, { type PlaySide } from '@/components/SidePicker/SidePicker'
 import './Lobby.css'
 
 export type LobbyEntry = {
@@ -46,6 +47,7 @@ export default function Lobby({
     'idle' | 'queued' | 'matched'
   >('idle')
   const [queueHint, setQueueHint] = useState<string | null>(null)
+  const [creatorSide, setCreatorSide] = useState<PlaySide>('left')
 
   const fetchLobbies = useCallback(async () => {
     try {
@@ -102,6 +104,7 @@ export default function Lobby({
           mode: 'player-vs-player',
           player1AI: 'player',
           player2AI: 'player',
+          creatorSide,
         }),
       })
       const data = (await res.json()) as {
@@ -135,7 +138,7 @@ export default function Lobby({
       const res = await fetch(`/api/games/${encodeURIComponent(id)}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'join', side: 'right' }),
+        body: JSON.stringify({ action: 'join' }),
       })
       const data = (await res.json()) as { error?: string; match?: unknown }
       if (!res.ok) {
@@ -279,6 +282,13 @@ export default function Lobby({
             <code className="lobby__share-url">{createdShareUrl}</code>
           </div>
         ) : null}
+
+        <SidePicker
+          value={creatorSide}
+          disabled={busy || queueState === 'queued'}
+          name="lobby-side"
+          onChange={setCreatorSide}
+        />
 
         <div className="lobby__actions">
           <button
