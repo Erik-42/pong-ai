@@ -103,3 +103,20 @@
   outline: 2px solid var(--color-accent);
   outline-offset: 3px;
 }
+
+.settings-page__login-hint {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--color-text-muted);
+  line-height: 1.45;
+}
+
+.settings-page__inline-link {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.settings-page__inline-link:hover {
+  color: var(--color-brand-neon);
+}

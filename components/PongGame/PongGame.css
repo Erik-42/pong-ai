@@ -22,7 +22,7 @@
 
 .pong-game:fullscreen .pong-game__canvas,
 .pong-game:-webkit-full-screen .pong-game__canvas {
-  max-height: calc(100dvh - 9rem);
+  max-height: calc(100dvh - 7.5rem);
 }
 
 .pong-game__header {
@@ -196,10 +196,10 @@
   display: block;
   width: min(100%, 800px);
   height: auto;
-  min-height: min(280px, calc(100dvh - 13rem));
+  min-height: min(280px, calc(100dvh - 9.5rem));
   aspect-ratio: 4 / 3;
-  /* header (~7rem) + noms (~2.5rem) + footer (~3.5rem) + paddings */
-  max-height: calc(100dvh - 13rem);
+  /* header + noms joueurs + paddings (footer masqué en jeu) */
+  max-height: calc(100dvh - 9.5rem);
 }
 
 @media (max-height: 820px) {
@@ -212,7 +212,7 @@
   }
 
   .pong-game__canvas {
-    max-height: calc(100dvh - 10rem);
+    max-height: calc(100dvh - 7rem);
   }
 
   .match-players__side {
@@ -231,6 +231,6 @@
   }
 
   .pong-game__canvas {
-    max-height: calc(100dvh - 8.5rem);
+    max-height: calc(100dvh - 5.5rem);
   }
 }

@@ -24,8 +24,45 @@
   min-height: 0;
 }
 
-.game-selector__container {
+.game-selector__layout {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 72rem;
+}
+
+.game-selector__header {
+  width: 100%;
+  max-width: 28rem;
   text-align: center;
+}
+
+.game-selector__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1.25rem 1.5rem;
+  width: 100%;
+}
+
+.game-selector__main {
+  flex: 1 1 16rem;
+  max-width: 28rem;
+  width: 100%;
+  text-align: center;
+}
+
+.game-selector__aside {
+  flex: 1 1 14rem;
+  max-width: 20rem;
+  width: 100%;
+}
+
+.game-selector__aside--live {
+  align-self: flex-start;
 }
 
 .game-selector__title {
@@ -59,7 +96,7 @@
   font-size: 1rem;
 }
 
-.game-selector__container:has(.game-selector__demo-cta) .game-selector__title {
+.game-selector__header:has(.game-selector__demo-cta) .game-selector__title {
   margin-bottom: 1.75rem;
 }
 

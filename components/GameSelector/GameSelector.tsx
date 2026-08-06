@@ -10,6 +10,7 @@ import MatchResult from '@/components/MatchResult/MatchResult'
 import Modal from '@/components/Modal/Modal'
 import LeaderboardList from '@/components/LeaderboardList/LeaderboardList'
 import ResultsList from '@/components/ResultsList/ResultsList'
+import LiveActivity from '@/components/LiveActivity/LiveActivity'
 import PongGame from '@/components/PongGame/PongGame'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import Stats from '@/components/Stats/Stats'
@@ -509,115 +510,137 @@ export default function GameSelector() {
 
   return (
     <div className="game-selector">
-      <div className="game-selector__container">
-        <h1 className="game-selector__title">PONG AI</h1>
+      <div className="game-selector__layout">
+        <header className="game-selector__header">
+          <h1 className="game-selector__title">PONG AI</h1>
 
-        {status !== 'authenticated' ? (
-          <div className="game-selector__demo-cta">
-            <button
-              type="button"
-              className="game-selector__button game-selector__button--demo-hero"
-              onClick={() => void handleStartGame('ai-auto')}
-            >
-              Démo Auto
-            </button>
-          </div>
-        ) : null}
-
-        <div className="game-selector__auth">
-          {status === 'authenticated' ? (
-            <>
-              <span className="game-selector__user">
-                Connecté : {session.user?.name ?? session.user?.email}
-              </span>
+          {status !== 'authenticated' ? (
+            <div className="game-selector__demo-cta">
               <button
                 type="button"
-                className="game-selector__button game-selector__button--logout"
-                onClick={() => signOut()}
+                className="game-selector__button game-selector__button--demo-hero"
+                onClick={() => void handleStartGame('ai-auto')}
               >
-                Déconnexion
+                Démo Auto
               </button>
-            </>
-          ) : (
-            <>
-              <Link className="game-selector__button" href="/login">
-                Connexion
-              </Link>
-              <Link className="game-selector__button" href="/register">
-                Créer un compte
-              </Link>
-            </>
-          )}
-        </div>
-
-        {menuError ? <div className="game-selector__error">{menuError}</div> : null}
-
-        {status === 'authenticated' ? (
-          <div className="game-selector__menu">
-            <button
-              type="button"
-              className="game-selector__button"
-              onClick={() => void handleStartGame('player-vs-player')}
-            >
-              Joueur vs Joueur
-            </button>
-
-            <button
-              type="button"
-              className="game-selector__button"
-              onClick={() => void handleStartGame('player-vs-ai')}
-            >
-              Joueur vs IA
-            </button>
-
-            <button
-              type="button"
-              className="game-selector__button"
-              onClick={() => void handleStartGame('ai-vs-ai')}
-            >
-              IA vs IA
-            </button>
-
-            <button
-              type="button"
-              className="game-selector__button"
-              onClick={() => void handleStartGame('ai-auto')}
-            >
-              Démo Auto
-            </button>
-          </div>
-        ) : null}
-
-        <Stats />
-
-        <div className="game-selector__menu">
-          <button
-            type="button"
-            className="game-selector__button"
-            disabled={scoresLoading !== null}
-            onClick={() => void openLeaderboard()}
-          >
-            {scoresLoading === 'leaderboard' ? 'Chargement…' : 'Voir highscores'}
-          </button>
-          {status === 'authenticated' ? (
-            <button
-              type="button"
-              className="game-selector__button"
-              disabled={scoresLoading !== null}
-              onClick={() => void openResults()}
-            >
-              {scoresLoading === 'results' ? 'Chargement…' : 'Voir mes résultats'}
-            </button>
+            </div>
           ) : null}
-        </div>
 
-        <div className="game-selector__menu game-selector__menu--settings">
-          <Link
-            className="game-selector__button game-selector__button--settings"
-            href="/settings"
-          >
-            Paramètres
-          </Link>
+          <div className="game-selector__auth">
+            {status === 'authenticated' ? (
+              <>
+                <span className="game-selector__user">
+                  Connecté : {session.user?.name ?? session.user?.email}
+                </span>
+                <button
+                  type="button"
+                  className="game-selector__button game-selector__button--logout"
+                  onClick={() => signOut()}
+                >
+                  Déconnexion
+                </button>
+              </>
+            ) : (
+              <>
+                <Link className="game-selector__button" href="/login">
+                  Connexion
+                </Link>
+                <Link className="game-selector__button" href="/register">
+                  Créer un compte
+                </Link>
+              </>
+            )}
+          </div>
+
+          {menuError ? <div className="game-selector__error">{menuError}</div> : null}
+        </header>
+
+        <div className="game-selector__body">
+          <div className="game-selector__aside game-selector__aside--stats">
+            <Stats />
+          </div>
+
+          <div className="game-selector__main">
+            {status === 'authenticated' ? (
+              <div className="game-selector__menu">
+                <button
+                  type="button"
+                  className="game-selector__button"
+                  onClick={() => void handleStartGame('player-vs-player')}
+                >
+                  Joueur vs Joueur
+                </button>
+
+                <button
+                  type="button"
+                  className="game-selector__button"
+                  onClick={() => void handleStartGame('player-vs-ai')}
+                >
+                  Joueur vs IA
+                </button>
+
+                <button
+                  type="button"
+                  className="game-selector__button"
+                  onClick={() => void handleStartGame('ai-vs-ai')}
+                >
+                  IA vs IA
+                </button>
+
+                <button
+                  type="button"
+                  className="game-selector__button"
+                  onClick={() => void handleStartGame('ai-auto')}
+                >
+                  Démo Auto
+                </button>
+              </div>
+            ) : null}
+
+            <div className="game-selector__menu">
+              <button
+                type="button"
+                className="game-selector__button"
+                disabled={scoresLoading !== null}
+                onClick={() => void openLeaderboard()}
+              >
+                {scoresLoading === 'leaderboard'
+                  ? 'Chargement…'
+                  : 'Voir highscores'}
+              </button>
+              {status === 'authenticated' ? (
+                <button
+                  type="button"
+                  className="game-selector__button"
+                  disabled={scoresLoading !== null}
+                  onClick={() => void openResults()}
+                >
+                  {scoresLoading === 'results'
+                    ? 'Chargement…'
+                    : 'Voir mes résultats'}
+                </button>
+              ) : null}
+            </div>
+
+            <div className="game-selector__menu game-selector__menu--settings">
+              <Link
+                className="game-selector__button game-selector__button--settings"
+                href="/settings"
+              >
+                Paramètres
+              </Link>
+            </div>
+          </div>
+
+          <div className="game-selector__aside game-selector__aside--live">
+            <LiveActivity
+              authenticated={status === 'authenticated'}
+              currentUserId={session?.user?.id}
+              onJoinWaiting={
+                status === 'authenticated' ? enterPvpMatch : undefined
+              }
+            />
+          </div>
         </div>
       </div>
 
