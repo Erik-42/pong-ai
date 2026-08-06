@@ -108,13 +108,14 @@ BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod
 
 **Production** : VPS Node long-running — runbook détaillé dans [`docs/runbook-production.md`](docs/runbook-production.md).
 
-- **Domaine** : [https://pong-ai.basillecorp.dev](https://pong-ai.basillecorp.dev)
+- **Domaine** : [https://pong-ai.basillecorp.dev](https://pong-ai.basillecorp.dev) → VPS `51.79.73.228` (phase 6 ✅)
 - **Templates** : `deploy/nginx/`, `deploy/systemd/`, `deploy/ecosystem.config.cjs`, `deploy/env.production.example`
-- **Smoke HTTPS** : `npm run smoke:prod` (voir [`docs/smoke-prod.md`](docs/smoke-prod.md))
+- **Smoke HTTPS** : `BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod` → `SMOKE_PROD_OK`
 
 ```bash
 npm ci && npx prisma migrate deploy && npm run build
-pm2 start deploy/ecosystem.config.cjs   # ou systemd — voir runbook
+# VPS : export PATH="$HOME/.local/bin:$PATH"
+PORT=3010 pm2 start npm --name pong-ai -- start && pm2 save
 ```
 
 Variables obligatoires : `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`.  

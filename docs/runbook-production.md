@@ -17,8 +17,9 @@ Stack : Next.js (`next start`) + PostgreSQL + Nginx (TLS) + PM2 ou systemd.
 Répertoire suggéré : `/home/leonard/pong-ai` (VPS actuel) ou `/opt/pong-ai`
 
 **VPS Basillecorp (réf.)** : `leonard@51.79.73.228` port SSH **22021**  
-App : PM2 `pong-ai` sur port **3010** · Postgres Docker `pong-ai-postgres` sur `127.0.0.1:5433`  
-Nginx : `sudo bash /home/leonard/install-pong-nginx.sh` (après DNS A → VPS)
+App : PM2 `pong-ai` (`~/.local/bin/pm2`) sur port **3010** · Postgres Docker `pong-ai-postgres` sur `127.0.0.1:5433`  
+Nginx : vhost `pong-ai.basillecorp.dev.conf` · **DNS A → VPS** (cutover fait, 6 août 2026)  
+Smoke : `BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod` → `SMOKE_PROD_OK`
 
 ---
 
@@ -92,7 +93,7 @@ curl -s -o /dev/null -w "%{http_code}\n" http://127.0.0.1:3010/
    `/etc/nginx/sites-available/pong-ai.basillecorp.dev.conf`
 2. Symlink `sites-enabled`, `nginx -t`, `systemctl reload nginx`
 3. DNS : enregistrement **A** (et **AAAA** si IPv6) de `pong-ai.basillecorp.dev` → IP du VPS  
-   (si le domaine pointe encore vers Vercel, basculer le DNS avant le smoke final)
+   (**Fait** : domaine pointe vers `51.79.73.228`)
 4. Certificat :
 
 ```bash

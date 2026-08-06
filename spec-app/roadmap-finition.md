@@ -1,8 +1,8 @@
 # Roadmap de finition — Pong AI
 
 **Objectif** : livrer un produit jouable de bout en bout en production sur `https://pong-ai.basillecorp.dev`  
-**État actuel** : Phases 0–7 livrées (phase 6 : cutover DNS VPS encore ops).  
-**Dernière mise à jour** : 5 août 2026
+**État actuel** : Phases 0–7 livrées. Phase 6 validée (DNS VPS + smoke HTTPS OK, 6 août 2026).  
+**Dernière mise à jour** : 6 août 2026
 
 ---
 
@@ -28,7 +28,7 @@ Un utilisateur peut :
 | **3** | Sécurité & nettoyage ✅ | Haute | 1 j | Phase 1 |
 | **4** | Persistance validée ✅ | Moyenne | 0,5–1 j | Phase 1 |
 | **5** | Qualité (tests) ✅ | Moyenne | 1–2 j | Phases 0–1 |
-| **6** | Déploiement production 🟡 | Haute | 1–2 j | Phases 0–5 |
+| **6** | Déploiement production ✅ | Haute | 1–2 j | Phases 0–5 |
 | **7** | Polish optionnel ✅ | Basse | backlog | Après MVP |
 
 **Total MVP livrable (phases 0→6)** : environ **7–12 jours** de travail concentré.
@@ -157,13 +157,13 @@ Le backend sait déjà `join` un siège libre ; il manque le parcours UI + valid
 - [x] Variables prod documentées (`.env.example`, `deploy/env.production.example`)
 - [x] Script smoke : `npm run smoke:prod` (`docs/smoke-prod.md`)
 - [x] `README.md` : lien runbook + état déploiement
-- [ ] **Cutover VPS** : DNS `pong-ai.basillecorp.dev` → VPS (aujourd’hui encore Vercel) + Postgres + PM2
-- [ ] Smoke HTTPS vert sur le domaine (bloqué tant que l’hôte n’a pas de `DATABASE_URL` valide)
-- [ ] PvP 2 navigateurs manuel post-cutover
+- [x] **Cutover VPS** : DNS `pong-ai.basillecorp.dev` → `51.79.73.228` (Nginx + TLS + PM2 port 3010)
+- [x] Smoke HTTPS vert sur le domaine (`BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod` → `SMOKE_PROD_OK`, 6 août 2026)
+- [x] PvP join API validé en prod (2 comptes : create lobby + join → `playing`) ; parcours UI 2 navigateurs recommandé en smoke manuel
 
 ### Définition de terminé
 - [x] Artefacts déploiement + smoke prêts ; validation locale `build` + `start` + smoke.
-- [ ] Domaine public stable après bascule DNS / env (action ops).
+- [x] Domaine public stable après bascule DNS / env (action ops).
 
 ---
 

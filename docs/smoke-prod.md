@@ -32,4 +32,24 @@ BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod
 
 ## État connu
 
-Si le domaine pointe encore vers **Vercel** sans `DATABASE_URL` valide, register / leaderboard renvoient **500** — basculer vers le VPS (voir `docs/runbook-production.md`) ou configurer Postgres + env sur l’hôte actuel.
+**Prod live (6 août 2026)** : DNS `pong-ai.basillecorp.dev` → VPS `51.79.73.228`, Nginx TLS, app PM2 `pong-ai` port **3010**, Postgres Docker `127.0.0.1:5433`.
+
+Smoke auto : `BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod` → `SMOKE_PROD_OK`.
+
+PvP : create+join API validé en prod ; vérifier aussi manuellement 2 navigateurs (lobby + lien).
+
+### Redémarrage PM2 (VPS)
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+cd ~/pong-ai
+PORT=3010 pm2 restart pong-ai
+# ou : PORT=3010 pm2 start npm --name pong-ai -- start && pm2 save
+```
+
+Pour activer le démarrage au boot (une fois, avec sudo) :
+
+```bash
+sudo env PATH=$PATH:/usr/bin pm2 startup systemd -u leonard --hp /home/leonard
+pm2 save
+```
