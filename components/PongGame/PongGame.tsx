@@ -13,6 +13,7 @@ import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import {
   isSfxEnabled,
   playMatchEnd,
+  playPaddleHit,
   playScore,
   playWallHit,
   setSfxEnabled,
@@ -435,6 +436,7 @@ export default function PongGame({
   const lastScoreRef = useRef({ left: 0, right: 0 })
   const scorePrimedRef = useRef(false)
   const lastBallYRef = useRef<number | null>(null)
+  const lastBallVxRef = useRef<number | null>(null)
   const endSoundPlayedRef = useRef(false)
   const [sfxOn, setSfxOn] = useState(true)
 
@@ -498,6 +500,19 @@ export default function PongGame({
           (snap.right.kind === 'human' ? 1 : 0)
         const soloNow = humans === 1
 
+        // Son de rebond raquette : inversion de vx près d’une raquette
+        if (!isPausedRef.current && snap.status === 'playing') {
+          const prevVx = lastBallVxRef.current
+          const vx = snap.ball.vx
+          if (prevVx !== null && prevVx !== 0 && vx !== 0 && Math.sign(prevVx) !== Math.sign(vx)) {
+            const nearLeft = snap.ball.x < snap.width * 0.4
+            const nearRight = snap.ball.x > snap.width * 0.6
+            if ((prevVx < 0 && vx > 0 && nearLeft) || (prevVx > 0 && vx < 0 && nearRight)) {
+              playPaddleHit()
+            }
+          }
+          lastBallVxRef.current = vx
+        }
         let frame: MatchRuntimeState
         if (isPausedRef.current) {
           if (!pausedFrameRef.current) {
@@ -686,6 +701,7 @@ export default function PongGame({
     scorePrimedRef.current = false
     lastScoreRef.current = { left: 0, right: 0 }
     lastBallYRef.current = null
+    lastBallVxRef.current = null
     particlesRef.current = []
     pausedFrameRef.current = null
     smoothStateRef.current = {
