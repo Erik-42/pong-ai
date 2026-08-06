@@ -225,6 +225,8 @@ function drawServerFrame(
 }
 
 const TICK_MS = 1000 / 60
+/** Au-delà : hitch GC / onglet — on ignore le gros saut de dt. */
+const HITCH_MS = 100
 const MAX_FRAME_DT_MS = 32
 
 type PaddleSnapshot = {
@@ -359,7 +361,8 @@ function remotePaddleY(
   }
 
   const velocity = (currentY - prevY) / duration
-  const ahead = Math.min(Math.max(0, now - live.updatedAt), TICK_MS * 3)
+  // Extrapolation plus longue : snapshots espacés → IA moins « en retard »
+  const ahead = Math.min(Math.max(0, now - live.updatedAt), TICK_MS * 10)
   return clampPaddleY(
     currentY + velocity * ahead,
     live.paddles[side],
@@ -384,7 +387,8 @@ function smoothLiveState(
   noteSnapshot(state, live)
 
   const elapsed = Math.max(0, opts.now - live.updatedAt)
-  const frames = Math.min(elapsed / TICK_MS, 5)
+  // Plus d’anticipation entre snapshots pour masquer la latence réseau
+  const frames = Math.min(elapsed / TICK_MS, 12)
   const dtMs = Math.min(Math.max(opts.dtMs, 0), MAX_FRAME_DT_MS)
 
   const paddles = {
@@ -571,7 +575,11 @@ export default function PongGame({
     let raf = 0
     let lastTs = 0
     const loop = (ts: number) => {
-      const dtMs = lastTs === 0 ? TICK_MS : ts - lastTs
+      let dtMs = lastTs === 0 ? TICK_MS : ts - lastTs
+      // Sous charge / retour d’onglet : éviter un énorme pas qui fige ou téléporte.
+      if (dtMs > HITCH_MS) {
+        dtMs = TICK_MS
+      }
       lastTs = ts
       const snap = liveRef.current
       if (snap) {
@@ -646,7 +654,17 @@ export default function PongGame({
     }
     raf = requestAnimationFrame(loop)
 
-    return () => cancelAnimationFrame(raf)
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        lastTs = 0
+      }
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    return () => {
+      cancelAnimationFrame(raf)
+      document.removeEventListener('visibilitychange', onVisibility)
+    }
     // liveRef est une ref stable — volontairement omis des deps
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gameId])

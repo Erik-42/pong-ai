@@ -5,7 +5,7 @@ import {
 } from '@/lib/server/realtime/pusher-server'
 import { persistFinishedMatch } from '@/lib/server/games/persist-match'
 
-const BROADCAST_EVERY_N_TICKS = 3 // ~20 fps réseau si ticker à 60
+const BROADCAST_EVERY_N_TICKS = 2 // ~30 fps réseau (fluide, moins lourd sous charge)
 
 const broadcastCounters = new Map<string, number>()
 

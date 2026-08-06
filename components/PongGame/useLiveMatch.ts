@@ -13,8 +13,9 @@ type StateUpdatePayload = {
   finished?: boolean
 }
 
-/** ~20 fps réseau : l’extrapolation client fluidifie à 60 fps. */
-const POLL_INTERVAL_MS = 50
+/** Intervalle de base ; le prochain poll part après la fin du précédent (anti-file). */
+const POLL_INTERVAL_MS = 40
+const POLL_INTERVAL_SLOW_MS = 80
 
 function uiSignature(match: MatchRuntimeState) {
   return [
@@ -52,9 +53,10 @@ export function useLiveMatch(gameId: string | null) {
 
     let cancelled = false
     let pollingStopped = false
-    let pollIntervalId: number | null = null
+    let pollTimeoutId: number | null = null
     let consecutiveFailures = 0
     let inFlight = false
+    let lastFetchMs = POLL_INTERVAL_MS
 
     const commitMatch = (next: MatchRuntimeState) => {
       liveRef.current = next
@@ -75,18 +77,10 @@ export function useLiveMatch(gameId: string | null) {
     }
 
     const stopPolling = () => {
-      if (pollIntervalId !== null) {
-        window.clearInterval(pollIntervalId)
-        pollIntervalId = null
+      if (pollTimeoutId !== null) {
+        window.clearTimeout(pollTimeoutId)
+        pollTimeoutId = null
       }
-    }
-
-    const startPolling = () => {
-      if (cancelled || pollingStopped || pollIntervalId !== null) {
-        return
-      }
-      setTransport('polling')
-      pollIntervalId = window.setInterval(() => void fetchMatch(), POLL_INTERVAL_MS)
     }
 
     const fetchMatch = async () => {
@@ -94,6 +88,7 @@ export function useLiveMatch(gameId: string | null) {
         return
       }
       inFlight = true
+      const t0 = performance.now()
       try {
         const res = await fetch(`/api/games/${gameId}`, {
           cache: 'no-store',
@@ -135,9 +130,34 @@ export function useLiveMatch(gameId: string | null) {
           )
         }
       } finally {
+        lastFetchMs = performance.now() - t0
         inFlight = false
       }
     }
+
+    const schedulePoll = () => {
+      if (cancelled || pollingStopped) {
+        return
+      }
+      stopPolling()
+      const gap = lastFetchMs > 60 ? POLL_INTERVAL_SLOW_MS : POLL_INTERVAL_MS
+      pollTimeoutId = window.setTimeout(() => {
+        void (async () => {
+          await fetchMatch()
+          schedulePoll()
+        })()
+      }, gap)
+    }
+
+    const startPolling = () => {
+      if (cancelled || pollingStopped) {
+        return
+      }
+      setTransport('polling')
+      schedulePoll()
+    }
+
+    void fetchMatch()
 
     const channelName = matchChannelName(gameId)
     const client = getPusherClient()
@@ -145,8 +165,6 @@ export function useLiveMatch(gameId: string | null) {
     let channel: ReturnType<NonNullable<typeof client>['subscribe']> | null =
       null
     let pusherHandler: ((payload: StateUpdatePayload) => void) | null = null
-
-    void fetchMatch()
 
     if (client) {
       setTransport('pusher')

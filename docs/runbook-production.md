@@ -165,6 +165,33 @@ Voir aussi `docs/smoke-prod.md`.
 
 ---
 
+## 7bis. Déploiement automatique (GitHub Actions)
+
+À chaque push sur `main`, le workflow `.github/workflows/deploy-production.yml`
+se connecte en SSH au VPS, fait `git pull`, build, puis `pm2 reload`.
+
+### Secrets GitHub (Settings → Secrets and variables → Actions)
+
+| Secret | Exemple | Rôle |
+|--------|---------|------|
+| `VPS_HOST` | `51.79.73.228` | IP du VPS |
+| `VPS_PORT` | `22021` | Port SSH |
+| `VPS_USER` | `leonard` | Utilisateur SSH |
+| `VPS_SSH_KEY` | clé privée PEM | Clé sans passphrase (ou agent) |
+| `VPS_APP_DIR` | `/home/leonard/pong-ai` | Optionnel (défaut `$HOME/pong-ai`) |
+
+Prérequis sur le VPS : dépôt git cloné depuis `https://github.com/Erik-42/pong-ai.git`
+(ou `bash scripts/deploy-vps.sh` une première fois), Node 20+, PM2, `.env` déjà en place.
+
+Déploiement manuel :
+
+```bash
+bash scripts/deploy-vps.sh
+# ou : Actions → Deploy production → Run workflow
+```
+
+---
+
 ## 8. Rollback rapide
 
 ```bash
