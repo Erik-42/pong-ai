@@ -78,6 +78,7 @@ class MatchStore {
 
     if (match.left.userId && match.right.userId) {
       match.status = 'playing'
+      match.startsAt = Date.now() + 3000
     }
 
     return match

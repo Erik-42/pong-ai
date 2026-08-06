@@ -176,7 +176,7 @@ function drawServerFrame(
   ctx.arc(live.ball.x, live.ball.y, live.ball.radius, 0, Math.PI * 2)
   ctx.fill()
 
-  if (!paused) {
+  if (paused) {
     stepParticles(particles)
   }
   drawParticles(ctx, particles)
@@ -193,6 +193,23 @@ function drawServerFrame(
   if (live.status === 'waiting') {
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
     ctx.fillRect(0, 0, w, h)
+  }
+
+  const startsAt = live.startsAt
+  if (
+    startsAt &&
+    live.status === 'playing' &&
+    Date.now() < startsAt
+  ) {
+    const sec = Math.max(1, Math.ceil((startsAt - Date.now()) / 1000))
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#a2d149'
+    ctx.font = '96px monospace'
+    ctx.fillText(String(sec), w / 2, h / 2)
+    ctx.fillStyle = '#fff'
+    ctx.font = '22px monospace'
+    ctx.fillText('Prépare-toi…', w / 2, h / 2 + 56)
   }
 
   if (paused) {
@@ -275,14 +292,15 @@ function remotePaddleY(
   }
 
   const prevY = side === 'left' ? prev.leftY : prev.rightY
-  const elapsedFromPrev = now - prev.updatedAt
+  // `now` et updatedAt doivent être en même base (Date.now)
+  const elapsedFromPrev = Math.max(0, now - prev.updatedAt)
   if (elapsedFromPrev <= duration) {
-    const alpha = elapsedFromPrev / duration
+    const alpha = Math.min(1, elapsedFromPrev / duration)
     return prevY + (currentY - prevY) * alpha
   }
 
   const velocity = (currentY - prevY) / duration
-  const ahead = Math.min(now - live.updatedAt, TICK_MS * 3)
+  const ahead = Math.min(Math.max(0, now - live.updatedAt), TICK_MS * 3)
   return clampPaddleY(
     currentY + velocity * ahead,
     live.paddles[side],
@@ -348,7 +366,10 @@ function smoothLiveState(
     paddles[side].y = remotePaddleY(side, live, opts.now, state)
   })
 
-  if (live.status !== 'playing') {
+  if (
+    live.status !== 'playing' ||
+    (live.startsAt !== undefined && opts.now < live.startsAt)
+  ) {
     return {
       ...live,
       paddles,

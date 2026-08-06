@@ -47,6 +47,7 @@ export class GameEngine {
       startedAt: now,
       updatedAt: now,
       lastSpectatorAt: now,
+      startsAt: now + 3000,
       maxScore: config.maxScore,
     }
   }
@@ -78,6 +79,13 @@ export class GameEngine {
     state.status = 'playing'
     this.updateAIMoves(state)
     this.updatePaddles(state)
+
+    // Compte à rebours : paddles OK, balle figée
+    if (state.startsAt && Date.now() < state.startsAt) {
+      state.updatedAt = Date.now()
+      return state
+    }
+
     this.updateBall(state)
     state.updatedAt = Date.now()
     return state

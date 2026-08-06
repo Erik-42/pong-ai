@@ -69,5 +69,7 @@ export interface MatchRuntimeState {
   updatedAt: number
   /** Dernier GET / polling client — pour purger les parties abandonnées. */
   lastSpectatorAt: number
+  /** Horodatage avant lequel la balle ne bouge pas (compte à rebours). */
+  startsAt?: number
   maxScore: number
 }
