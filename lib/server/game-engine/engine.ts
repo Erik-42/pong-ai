@@ -46,6 +46,7 @@ export class GameEngine {
       winner: null,
       startedAt: now,
       updatedAt: now,
+      lastSpectatorAt: now,
       maxScore: config.maxScore,
     }
   }

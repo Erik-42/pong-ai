@@ -235,6 +235,8 @@ export default function GameSelector() {
   }
 
   const handleBack = () => {
+    const abandonId = screen === 'game' ? activeGameId : null
+
     setGameMode(null)
     setActiveGameId(null)
     setDemoRestartPending(false)
@@ -244,6 +246,13 @@ export default function GameSelector() {
     setAiSetupBusy(false)
     setScreen('menu')
     clearGameIdFromUrl()
+
+    // Quitter une partie en cours : retire du store live (sinon elle reste « en cours »)
+    if (abandonId) {
+      void fetch(`/api/games/${encodeURIComponent(abandonId)}`, {
+        method: 'DELETE',
+      }).catch(() => null)
+    }
   }
 
   const handleRestartDemo = useCallback(async () => {

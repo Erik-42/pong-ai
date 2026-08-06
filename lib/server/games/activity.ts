@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/server/prisma'
 import { matchStore } from '@/lib/server/game-engine/store'
+import { purgeStaleMatches } from '@/lib/server/game-engine/purge-stale'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { listOpenLobbies } from '@/lib/server/games/game-service'
 import { listOnlineUsers } from '@/lib/server/presence/store'
@@ -60,10 +61,15 @@ function sideLabel(
 
 /**
  * Snapshot public : parties live, lobbies ouverts, joueurs connectés.
+ * Les démos (ai-auto) sont exclues du panneau et purgées si abandonnées.
  */
 export async function getLiveActivity(): Promise<LiveActivityPayload> {
+  purgeStaleMatches()
+
   const liveMatches = matchStore.list()
-  const playingLive = liveMatches.filter((m) => m.status === 'playing')
+  const playingLive = liveMatches.filter(
+    (m) => m.status === 'playing' && m.mode !== 'ai-auto'
+  )
 
   const userIds = new Set<string>()
   for (const match of playingLive) {

@@ -59,6 +59,15 @@ class MatchStore {
     return this.matches.get(id)
   }
 
+  /** Indique qu’un client observe encore la partie (polling / snapshot). */
+  touchSpectator(id: string) {
+    const match = this.matches.get(id)
+    if (!match) {
+      return
+    }
+    match.lastSpectatorAt = Date.now()
+  }
+
   join(id: string, side: PlayerSide, userId: string) {
     const match = this.matches.get(id)
     if (!match || match.status === 'finished') {

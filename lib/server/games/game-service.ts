@@ -212,6 +212,8 @@ export async function getGameById(
     return err(404, 'Partie introuvable.')
   }
 
+  matchStore.touchSpectator(gameId)
+
   return {
     ok: true,
     data: { game, liveMatch: matchStore.get(gameId) },

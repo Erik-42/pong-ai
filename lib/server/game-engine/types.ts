@@ -67,5 +67,7 @@ export interface MatchRuntimeState {
   winner: PlayerSide | null
   startedAt: number
   updatedAt: number
+  /** Dernier GET / polling client — pour purger les parties abandonnées. */
+  lastSpectatorAt: number
   maxScore: number
 }

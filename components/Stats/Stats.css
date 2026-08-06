@@ -33,8 +33,8 @@
   justify-content: space-between;
   gap: 1rem;
   width: 100%;
-  min-height: 44px;
-  padding: 0.85rem 1rem;
+  min-height: 40px;
+  padding: 0.65rem 0.85rem;
   border: none;
   background: transparent;
   color: inherit;

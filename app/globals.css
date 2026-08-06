@@ -61,6 +61,37 @@ body {
 .app-shell__main:has(.pong-game),
 .app-shell__main:has(.game-selector--game) {
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Partie en cours : footer hors flux, shell = fenêtre exacte */
+body.app-shell--playing {
+  overflow: hidden;
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+body.app-shell--playing .site-footer {
+  display: none !important;
+}
+
+body.app-shell--playing .app-shell__main {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+body.app-shell--playing .game-selector--game,
+body.app-shell--playing .pong-game {
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Thème clair optionnel (data-theme sur <html>) — spec charte */

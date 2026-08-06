@@ -6,6 +6,8 @@ import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch'
 import MatchStatus from '@/components/MatchStatus/MatchStatus'
 import MatchPlayers from '@/components/MatchPlayers/MatchPlayers'
+import { useFitCanvas } from '@/components/PongGame/useFitCanvas'
+import { usePlayingShell } from '@/components/PongGame/usePlayingShell'
 import FullscreenToggle from '@/components/FullscreenToggle/FullscreenToggle'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import {
@@ -379,6 +381,7 @@ export default function PongGame({
   onRestartDemo,
 }: PongGameProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const boardRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const [isPaused, setIsPaused] = useState(false)
   const [demoRestarting, setDemoRestarting] = useState(false)
@@ -428,6 +431,9 @@ export default function PongGame({
 
   humanSideRef.current = humanSide
   soloHumanRef.current = soloHuman
+
+  useFitCanvas(rootRef, boardRef, canvasRef)
+  usePlayingShell(true)
 
   useEffect(() => {
     setSfxOn(isSfxEnabled())
@@ -808,7 +814,7 @@ export default function PongGame({
 
       <div className="pong-game__stage">
         <MatchPlayers leftLabel={leftPlayerLabel} rightLabel={rightPlayerLabel} />
-        <div className="pong-game__board">
+        <div ref={boardRef} className="pong-game__board">
           <canvas
             ref={canvasRef}
             className="pong-game__canvas"
