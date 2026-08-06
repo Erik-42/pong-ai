@@ -1,20 +1,12 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import {
+  AI_MATCH_OPTIONS,
+  findAiOption,
+  resolveAiId,
+} from '@/lib/client/ai-options'
 import './AiMatchSetup.css'
-
-export interface AiOption {
-  id: string
-  name: string
-  level: string
-}
-
-export const AI_MATCH_OPTIONS: AiOption[] = [
-  { id: 'random', name: 'IA Aléatoire', level: 'FACILE' },
-  { id: 'chaser', name: 'IA Poursuivante', level: 'MOYEN' },
-  { id: 'predictive', name: 'IA Prédictive', level: 'DIFFICILE' },
-  { id: 'perfect', name: 'IA Parfaite', level: 'EXTREME' },
-]
 
 type AiMatchSetupProps = {
   initialLeft?: string
@@ -22,17 +14,6 @@ type AiMatchSetupProps = {
   busy?: boolean
   onBack: () => void
   onConfirm: (leftAi: string, rightAi: string) => void
-}
-
-function resolveAiId(id: string | undefined, fallback: string) {
-  if (id && AI_MATCH_OPTIONS.some((ai) => ai.id === id)) {
-    return id
-  }
-  return fallback
-}
-
-function findAi(id: string) {
-  return AI_MATCH_OPTIONS.find((ai) => ai.id === id) ?? AI_MATCH_OPTIONS[0]
 }
 
 /**
@@ -52,8 +33,8 @@ export default function AiMatchSetup({
     resolveAiId(initialRight, 'predictive')
   )
 
-  const left = useMemo(() => findAi(leftAi), [leftAi])
-  const right = useMemo(() => findAi(rightAi), [rightAi])
+  const left = useMemo(() => findAiOption(leftAi), [leftAi])
+  const right = useMemo(() => findAiOption(rightAi), [rightAi])
   const sameAi = leftAi === rightAi
 
   return (
@@ -138,3 +119,5 @@ export default function AiMatchSetup({
     </div>
   )
 }
+
+export { AI_MATCH_OPTIONS } from '@/lib/client/ai-options'

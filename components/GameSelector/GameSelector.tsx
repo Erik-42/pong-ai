@@ -4,15 +4,19 @@ import Link from 'next/link'
 import { signOut, useSession } from 'next-auth/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import AiMatchSetup from '@/components/AiMatchSetup/AiMatchSetup'
+import PlayerVsAiSetup from '@/components/PlayerVsAiSetup/PlayerVsAiSetup'
 import Lobby from '@/components/Lobby/Lobby'
 import MatchResult from '@/components/MatchResult/MatchResult'
+import Modal from '@/components/Modal/Modal'
+import LeaderboardList from '@/components/LeaderboardList/LeaderboardList'
+import ResultsList from '@/components/ResultsList/ResultsList'
 import PongGame from '@/components/PongGame/PongGame'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import Stats from '@/components/Stats/Stats'
 import './GameSelector.css'
 
 type GameMode = PongApiMode
-type Screen = 'menu' | 'lobby' | 'ai-setup' | 'game' | 'result'
+type Screen = 'menu' | 'lobby' | 'ai-setup' | 'pvia-setup' | 'game' | 'result'
 
 function mapModeToPongProps(mode: GameMode) {
   if (mode === 'ai-auto') {
@@ -62,20 +66,41 @@ export default function GameSelector() {
   const [lastResult, setLastResult] = useState<MatchFinishedPayload | null>(null)
   const [replayBusy, setReplayBusy] = useState(false)
   const [aiSetupBusy, setAiSetupBusy] = useState(false)
+  const [leaderboardOpen, setLeaderboardOpen] = useState(false)
+  const [resultsOpen, setResultsOpen] = useState(false)
+  const [scoresLoading, setScoresLoading] = useState<'leaderboard' | 'results' | null>(
+    null
+  )
   const deepLinkHandled = useRef(false)
 
-  const fetchLeaderboard = useCallback(async () => {
-    const response = await fetch('/api/leaderboard')
-    const data = await response.json()
-    setLeaderboard(data.leaderboard ?? [])
+  const openLeaderboard = useCallback(async () => {
+    setScoresLoading('leaderboard')
+    try {
+      const response = await fetch('/api/leaderboard')
+      const data = await response.json()
+      setLeaderboard(data.leaderboard ?? [])
+      setLeaderboardOpen(true)
+    } finally {
+      setScoresLoading(null)
+    }
   }, [])
 
-  const fetchResults = useCallback(async () => {
+  const openResults = useCallback(async () => {
     if (!session?.user?.id) return
-    const response = await fetch('/api/results')
-    if (!response.ok) return
-    const data = await response.json()
-    setResults(data.results ?? [])
+    setScoresLoading('results')
+    try {
+      const response = await fetch('/api/results')
+      if (!response.ok) {
+        setResults([])
+        setResultsOpen(true)
+        return
+      }
+      const data = await response.json()
+      setResults(data.results ?? [])
+      setResultsOpen(true)
+    } finally {
+      setScoresLoading(null)
+    }
   }, [session?.user?.id])
 
   const enterPvpMatch = useCallback((gameId: string) => {
@@ -100,28 +125,19 @@ export default function GameSelector() {
       return
     }
 
-    setMenuError(null)
+    if (mode === 'player-vs-ai') {
+      setMenuError(null)
+      setGameMode('player-vs-ai')
+      setScreen('pvia-setup')
+      return
+    }
 
-    // PvIA : forcer une IA à droite si le select est encore sur « Humain ».
-    const resolvedP1 =
-      mode === 'ai-auto'
-        ? 'chaser'
-        : mode === 'player-vs-ai'
-          ? 'player'
-          : player1AI
-    const resolvedP2 =
-      mode === 'ai-auto'
-        ? 'predictive'
-        : mode === 'player-vs-ai'
-          ? player2AI === 'player'
-            ? 'chaser'
-            : player2AI
-          : player2AI
+    setMenuError(null)
 
     const body =
       mode === 'ai-auto'
         ? { mode, player1AI: 'chaser', player2AI: 'predictive' }
-        : { mode, player1AI: resolvedP1, player2AI: resolvedP2 }
+        : { mode, player1AI: player1AI, player2AI: player2AI }
 
     const response = await fetch('/api/games', {
       method: 'POST',
@@ -181,6 +197,42 @@ export default function GameSelector() {
     }
   }
 
+  const handleConfirmPlayerVsAi = async (opponentAi: string) => {
+    setAiSetupBusy(true)
+    setMenuError(null)
+    setPlayer1AI('player')
+    setPlayer2AI(opponentAi)
+
+    try {
+      const response = await fetch('/api/games', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          mode: 'player-vs-ai',
+          player1AI: 'player',
+          player2AI: opponentAi,
+        }),
+      })
+      const data = await response.json().catch(() => ({}))
+
+      if (!response.ok) {
+        setMenuError(
+          typeof data.error === 'string'
+            ? data.error
+            : `Impossible de créer la partie (${response.status}).`
+        )
+        setScreen('menu')
+        return
+      }
+
+      setActiveGameId(data.game?.id ?? null)
+      setGameMode('player-vs-ai')
+      setScreen('game')
+    } finally {
+      setAiSetupBusy(false)
+    }
+  }
+
   const handleBack = () => {
     setGameMode(null)
     setActiveGameId(null)
@@ -231,12 +283,10 @@ export default function GameSelector() {
           }),
         })
       }
-      fetchLeaderboard().catch(() => null)
-      fetchResults().catch(() => null)
       setLastResult(payload)
       setScreen('result')
     },
-    [fetchLeaderboard, fetchResults]
+    []
   )
 
   const handleReplay = useCallback(async () => {
@@ -266,16 +316,27 @@ export default function GameSelector() {
         return
       }
 
+      if (mode === 'player-vs-ai') {
+        setLastResult(null)
+        setGameMode('player-vs-ai')
+        setScreen('pvia-setup')
+        return
+      }
+
+      if (mode === 'ai-vs-ai') {
+        setLastResult(null)
+        setGameMode('ai-vs-ai')
+        setScreen('ai-setup')
+        return
+      }
+
       const response = await fetch('/api/games', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           mode,
-          player1AI: mode === 'player-vs-ai' ? 'player' : player1AI,
-          player2AI:
-            mode === 'player-vs-ai' && player2AI === 'player'
-              ? 'chaser'
-              : player2AI,
+          player1AI,
+          player2AI,
         }),
       })
       const data = await response.json().catch(() => ({}))
@@ -368,6 +429,19 @@ export default function GameSelector() {
     )
   }
 
+  if (screen === 'pvia-setup') {
+    return (
+      <PlayerVsAiSetup
+        initialOpponent={player2AI === 'player' ? 'chaser' : player2AI}
+        busy={aiSetupBusy}
+        onBack={handleBack}
+        onConfirm={(opponentAi) => {
+          void handleConfirmPlayerVsAi(opponentAi)
+        }}
+      />
+    )
+  }
+
   if (screen === 'result' && lastResult) {
     return (
       <MatchResult
@@ -387,7 +461,7 @@ export default function GameSelector() {
         : gameMode === 'ai-vs-ai'
           ? player1AI
           : gameMode === 'player-vs-ai'
-            ? player1AI
+            ? 'player'
             : 'player'
     const resolvedP2 =
       gameMode === 'ai-auto'
@@ -517,37 +591,25 @@ export default function GameSelector() {
         <Stats />
 
         <div className="game-selector__menu">
-          <button type="button" className="game-selector__button" onClick={fetchLeaderboard}>
-            Voir highscores
+          <button
+            type="button"
+            className="game-selector__button"
+            disabled={scoresLoading !== null}
+            onClick={() => void openLeaderboard()}
+          >
+            {scoresLoading === 'leaderboard' ? 'Chargement…' : 'Voir highscores'}
           </button>
           {status === 'authenticated' ? (
-            <button type="button" className="game-selector__button" onClick={fetchResults}>
-              Voir mes résultats
+            <button
+              type="button"
+              className="game-selector__button"
+              disabled={scoresLoading !== null}
+              onClick={() => void openResults()}
+            >
+              {scoresLoading === 'results' ? 'Chargement…' : 'Voir mes résultats'}
             </button>
           ) : null}
         </div>
-
-        {leaderboard.length > 0 ? (
-          <div className="game-selector__panel">
-            <h2 className="game-selector__subtitle">Highscores</h2>
-            {leaderboard.map((entry) => (
-              <p key={`${entry.user.username}-${entry.points}`}>
-                {entry.user.username}: {entry.points} pts
-              </p>
-            ))}
-          </div>
-        ) : null}
-
-        {results.length > 0 ? (
-          <div className="game-selector__panel">
-            <h2 className="game-selector__subtitle">Mes derniers matchs</h2>
-            {results.map((result) => (
-              <p key={result.id}>
-                {result.mode}: {result.scoreLeft} - {result.scoreRight}
-              </p>
-            ))}
-          </div>
-        ) : null}
 
         <div className="game-selector__menu game-selector__menu--settings">
           <Link
@@ -558,6 +620,22 @@ export default function GameSelector() {
           </Link>
         </div>
       </div>
+
+      <Modal
+        open={leaderboardOpen}
+        title="Highscores"
+        onClose={() => setLeaderboardOpen(false)}
+      >
+        <LeaderboardList entries={leaderboard} />
+      </Modal>
+
+      <Modal
+        open={resultsOpen}
+        title="Mes derniers matchs"
+        onClose={() => setResultsOpen(false)}
+      >
+        <ResultsList entries={results} />
+      </Modal>
     </div>
   )
 }

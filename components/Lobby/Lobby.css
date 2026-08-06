@@ -2,9 +2,10 @@
   display: flex;
   justify-content: center;
   align-items: flex-start;
-  min-height: 100vh;
+  min-height: 100%;
   padding: 2rem 1rem 3rem;
   background-color: var(--color-bg);
+  box-sizing: border-box;
 }
 
 .lobby__container {

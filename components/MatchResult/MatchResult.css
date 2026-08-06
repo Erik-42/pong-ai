@@ -2,9 +2,10 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 100vh;
+  min-height: 100%;
   padding: 2rem 1rem;
   background-color: var(--color-bg);
+  box-sizing: border-box;
 }
 
 .match-result__container {
