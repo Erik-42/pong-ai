@@ -3,5 +3,7 @@
   "/favicon.ico/route": "app/favicon.ico/route.js",
   "/api/ai/stats/route": "app/api/ai/stats/route.js",
   "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js",
-  "/api/games/route": "app/api/games/route.js"
+  "/login/page": "app/login/page.js",
+  "/api/games/route": "app/api/games/route.js",
+  "/api/games/[id]/route": "app/api/games/[id]/route.js"
 }

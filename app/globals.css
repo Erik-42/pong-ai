@@ -33,7 +33,6 @@
 html,
 body {
   height: 100%;
-  overflow: hidden;
 }
 
 body {
@@ -45,6 +44,7 @@ body {
 }
 
 .app-shell {
+  min-height: 100dvh;
   height: 100dvh;
   max-height: 100dvh;
   display: flex;
