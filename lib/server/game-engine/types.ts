@@ -27,6 +27,8 @@ export interface ScoreState {
 export interface InputState {
   up: boolean
   down: boolean
+  /** Position Y client (humain) — source de vérité pour la collision. */
+  paddleY?: number
 }
 
 export interface SideConfig {

@@ -375,6 +375,7 @@ export async function updateGame(
     liveMatch = matchStore.applyInput(gameId, side as RuntimeSide, {
       up: Boolean(parsed.data.up),
       down: Boolean(parsed.data.down),
+      paddleY: parsed.data.paddleY,
     })
   }
 

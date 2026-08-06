@@ -18,6 +18,8 @@ export const updateGameBodySchema = z.object({
   side: z.enum(['left', 'right']).optional(),
   up: z.boolean().optional(),
   down: z.boolean().optional(),
+  /** Position Y de la raquette locale (évite le décalage client/serveur). */
+  paddleY: z.number().finite().optional(),
 })
 
 export type CreateGameBody = z.infer<typeof createGameBodySchema>

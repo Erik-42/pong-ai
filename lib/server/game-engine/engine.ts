@@ -1,4 +1,4 @@
-import { MATCH_COUNTDOWN_MS, PONG_PACE } from '@/lib/game-pace'
+import { PONG_PACE } from '@/lib/game-pace'
 import { getAIMove } from '@/lib/server/ai/registry'
 import {
   isMatchCountdownPending,
@@ -10,8 +10,12 @@ import type {
   PlayerSide,
 } from '@/lib/server/game-engine/types'
 
-/** Marge Y pour compenser la latence d’input (évite les « rasages » qui marquent). */
-const PADDLE_HIT_Y_MARGIN = 12
+/** Marge Y collision (latence input + coins). */
+const PADDLE_HIT_Y_MARGIN = 16
+/** |vy| max après un rebond. */
+const MAX_BALL_VY = 5.5
+
+type PaddleYSnapshot = { left: number; right: number }
 
 export class GameEngine {
   createMatch(config: MatchConfig): MatchRuntimeState {
@@ -54,7 +58,6 @@ export class GameEngine {
       startedAt: now,
       updatedAt: now,
       lastSpectatorAt: now,
-      // Figé jusqu’à la 1ʳᵉ synchro client (armMatchCountdown).
       startsAt: undefined,
       prepReady: false,
       countdownRemainingMs: 0,
@@ -65,12 +68,28 @@ export class GameEngine {
   applyInput(
     state: MatchRuntimeState,
     side: PlayerSide,
-    input: { up: boolean; down: boolean }
+    input: { up: boolean; down: boolean; paddleY?: number }
   ) {
     if (state.status === 'finished') {
       return
     }
-    state.inputs[side] = input
+    const prev = state.inputs[side]
+    state.inputs[side] = {
+      up: input.up,
+      down: input.down,
+      paddleY:
+        typeof input.paddleY === 'number' && Number.isFinite(input.paddleY)
+          ? input.paddleY
+          : prev.paddleY,
+    }
+    // Snap immédiat : la collision du tick en cours voit la raquette affichée.
+    if (typeof input.paddleY === 'number' && Number.isFinite(input.paddleY)) {
+      const paddle = state.paddles[side]
+      paddle.y = Math.max(
+        0,
+        Math.min(state.height - paddle.height, input.paddleY)
+      )
+    }
     state.updatedAt = Date.now()
   }
 
@@ -88,7 +107,6 @@ export class GameEngine {
 
     state.status = 'playing'
 
-    // Pendant le 3-2-1 : balle et IA figées ; les humains peuvent se placer.
     if (isMatchCountdownPending(state)) {
       this.updatePaddles(state)
       refreshCountdownRemaining(state)
@@ -96,9 +114,13 @@ export class GameEngine {
       return state
     }
 
+    const prevPaddleY: PaddleYSnapshot = {
+      left: state.paddles.left.y,
+      right: state.paddles.right.y,
+    }
     this.updateAIMoves(state)
     this.updatePaddles(state)
-    this.updateBall(state)
+    this.updateBall(state, prevPaddleY)
     state.updatedAt = Date.now()
     refreshCountdownRemaining(state)
     return state
@@ -130,6 +152,20 @@ export class GameEngine {
     ;(['left', 'right'] as const).forEach((side) => {
       const paddle = state.paddles[side]
       const input = state.inputs[side]
+
+      // Humain avec Y client : on suit l’affichage local (plus de décalage collision).
+      if (
+        state[side].kind === 'human' &&
+        typeof input.paddleY === 'number' &&
+        Number.isFinite(input.paddleY)
+      ) {
+        paddle.y = Math.max(
+          0,
+          Math.min(state.height - paddle.height, input.paddleY)
+        )
+        return
+      }
+
       let delta = 0
       if (input.up) {
         delta = -paddle.speed
@@ -140,8 +176,9 @@ export class GameEngine {
     })
   }
 
-  private updateBall(state: MatchRuntimeState) {
+  private updateBall(state: MatchRuntimeState, prevPaddleY: PaddleYSnapshot) {
     const prevX = state.ball.x
+    const prevY = state.ball.y
     state.ball.x += state.ball.vx
     state.ball.y += state.ball.vy
 
@@ -153,15 +190,21 @@ export class GameEngine {
       state.ball.vy = -Math.abs(state.ball.vy)
     }
 
-    this.handlePaddleCollision(state, 'left', prevX)
-    this.handlePaddleCollision(state, 'right', prevX)
+    this.handlePaddleCollision(state, 'left', prevX, prevY, prevPaddleY.left)
+    this.handlePaddleCollision(state, 'right', prevX, prevY, prevPaddleY.right)
     this.handleScore(state)
   }
 
+  /**
+   * Collision balayée : volume balle (prev→cur) ∩ volume raquette (prevY→curY).
+   * Évite les trous selon l’angle d’impact et le déplacement de la raquette.
+   */
   private handlePaddleCollision(
     state: MatchRuntimeState,
     side: PlayerSide,
-    prevX: number
+    prevBallX: number,
+    prevBallY: number,
+    prevPaddleY: number
   ) {
     const paddle = state.paddles[side]
     const paddleLeft = side === 'left' ? 12 : state.width - 12 - paddle.width
@@ -169,51 +212,62 @@ export class GameEngine {
     const r = state.ball.radius
     const ball = state.ball
 
-    const padTop = paddle.y - PADDLE_HIT_Y_MARGIN
-    const padBottom = paddle.y + paddle.height + PADDLE_HIT_Y_MARGIN
-    const inY = ball.y >= padTop && ball.y <= padBottom
-    if (!inY) {
+    const padY0 = Math.min(prevPaddleY, paddle.y) - PADDLE_HIT_Y_MARGIN
+    const padY1 =
+      Math.max(prevPaddleY, paddle.y) + paddle.height + PADDLE_HIT_Y_MARGIN
+
+    const ballX0 = Math.min(prevBallX, ball.x) - r
+    const ballX1 = Math.max(prevBallX, ball.x) + r
+    const ballY0 = Math.min(prevBallY, ball.y) - r
+    const ballY1 = Math.max(prevBallY, ball.y) + r
+
+    const aabbOverlap =
+      ballX0 <= paddleRight &&
+      ballX1 >= paddleLeft &&
+      ballY0 <= padY1 &&
+      ballY1 >= padY0
+
+    if (!aabbOverlap) {
       return
     }
 
     if (side === 'left') {
-      // Tolérant : dès que la face est atteinte / dépassée en allant à gauche,
-      // on renvoie vers la droite (évite le tunnel si un tick est sauté).
-      if (
-        ball.vx < 0 &&
-        ball.x - r <= paddleRight &&
-        prevX + r >= paddleLeft - Math.abs(ball.vx)
-      ) {
-        ball.vx = Math.abs(ball.vx)
-        ball.x = paddleRight + r
-        this.applyPaddleEnglish(ball, paddle)
+      // Ignore si la balle s’éloigne clairement vers la droite.
+      if (ball.vx > 0 && ball.x >= prevBallX) {
+        return
       }
-    } else {
-      // Idem raquette droite — critique en JvIA quand le joueur choisit ce côté.
-      if (
-        ball.vx > 0 &&
-        ball.x + r >= paddleLeft &&
-        prevX - r <= paddleRight + Math.abs(ball.vx)
-      ) {
-        ball.vx = -Math.abs(ball.vx)
-        ball.x = paddleLeft - r
-        this.applyPaddleEnglish(ball, paddle)
-      }
+      ball.vx = Math.abs(
+        Math.max(Math.abs(ball.vx), PONG_PACE.ballInitialVx * 0.85)
+      )
+      ball.x = paddleRight + r + 0.5
+      this.applyPaddleEnglish(ball, paddle, prevBallY)
+      return
     }
+
+    // Raquette droite
+    if (ball.vx < 0 && ball.x <= prevBallX) {
+      return
+    }
+    ball.vx = -Math.abs(
+      Math.max(Math.abs(ball.vx), PONG_PACE.ballInitialVx * 0.85)
+    )
+    ball.x = paddleLeft - r - 0.5
+    this.applyPaddleEnglish(ball, paddle, prevBallY)
   }
 
-  /** Légère variation d’angle selon le point d’impact (évite les échanges plats). */
   private applyPaddleEnglish(
     ball: MatchRuntimeState['ball'],
-    paddle: MatchRuntimeState['paddles']['left']
+    paddle: MatchRuntimeState['paddles']['left'],
+    hitY: number
   ) {
-    const relative = (ball.y - paddle.y) / paddle.height
+    const relative = (hitY - paddle.y) / paddle.height
     const clamped = Math.max(0, Math.min(1, relative))
-    const spin = (clamped - 0.5) * 2 // -1 .. 1
-    const base = Math.max(Math.abs(ball.vy), PONG_PACE.ballInitialVy * 0.6)
-    ball.vy = spin * base * 1.35
-    if (Math.abs(ball.vy) < 0.8) {
-      ball.vy = ball.vy < 0 ? -0.8 : 0.8
+    const spin = (clamped - 0.5) * 2
+    ball.vy += spin * 0.9
+    if (ball.vy > MAX_BALL_VY) {
+      ball.vy = MAX_BALL_VY
+    } else if (ball.vy < -MAX_BALL_VY) {
+      ball.vy = -MAX_BALL_VY
     }
   }
 

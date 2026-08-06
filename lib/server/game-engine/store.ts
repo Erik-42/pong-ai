@@ -107,7 +107,11 @@ class MatchStore {
     match.updatedAt = Date.now()
   }
 
-  applyInput(id: string, side: PlayerSide, input: { up: boolean; down: boolean }) {
+  applyInput(
+    id: string,
+    side: PlayerSide,
+    input: { up: boolean; down: boolean; paddleY?: number }
+  ) {
     const match = this.matches.get(id)
     if (!match) {
       return null

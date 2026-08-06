@@ -137,17 +137,22 @@ describe('GameEngine', () => {
     expect(state.ball.x).toBeLessThan(state.width)
   })
 
-  it('rattrape un tunnel profond sur la raquette droite', () => {
+  it('utilise paddleY client pour la collision droite', () => {
     const state = makePlayingMatch(engine)
     state.left = { kind: 'ai', aiType: 'chaser' }
     state.right = { kind: 'human', userId: 'u1' }
-    // Balle déjà derrière la face, encore dans le terrain
-    state.ball.x = 795
-    state.ball.y = 280
-    state.ball.vx = 6
+    // Raquette serveur loin de la balle
+    state.paddles.right.y = 50
+    state.ball.x = 760
+    state.ball.y = 300
+    state.ball.vx = 4
     state.ball.vy = 0
-    state.paddles.right.y = 250
-    engine.tick(state)
+    // Client envoie la Y affichée (alignée sur la balle)
+    engine.applyInput(state, 'right', { up: false, down: false, paddleY: 260 })
+    for (let i = 0; i < 20; i++) {
+      engine.tick(state)
+    }
+    expect(state.paddles.right.y).toBe(260)
     expect(state.ball.vx).toBeLessThan(0)
     expect(state.score.left).toBe(0)
   })

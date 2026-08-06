@@ -251,33 +251,37 @@ function clampPaddleY(y: number, paddle: { height: number }, height: number) {
   return Math.max(0, Math.min(height - paddle.height, y))
 }
 
-/** Rebond local d’affichage — miroir tolérant du moteur (surtout raquette droite). */
+/** Rebond local d’affichage — AABB élargi (coins + marge). */
 function applyDisplayPaddleBounce(
   ball: { x: number; y: number; vx: number; vy: number; radius: number },
   paddles: MatchRuntimeState['paddles'],
   width: number
 ) {
-  const yMargin = 12
+  const yMargin = 16
   ;(['left', 'right'] as const).forEach((side) => {
     const paddle = paddles[side]
     const paddleLeft = side === 'left' ? 12 : width - 12 - paddle.width
     const paddleRight = paddleLeft + paddle.width
     const r = ball.radius
-    const inY =
-      ball.y >= paddle.y - yMargin &&
-      ball.y <= paddle.y + paddle.height + yMargin
-    if (!inY) {
+    const padTop = paddle.y - yMargin
+    const padBottom = paddle.y + paddle.height + yMargin
+
+    const hit =
+      ball.x + r >= paddleLeft &&
+      ball.x - r <= paddleRight &&
+      ball.y + r >= padTop &&
+      ball.y - r <= padBottom
+
+    if (!hit) {
       return
     }
 
-    if (side === 'left') {
-      if (ball.vx < 0 && ball.x - r <= paddleRight) {
-        ball.vx = Math.abs(ball.vx)
-        ball.x = paddleRight + r
-      }
-    } else if (ball.vx > 0 && ball.x + r >= paddleLeft) {
+    if (side === 'left' && ball.vx < 0) {
+      ball.vx = Math.abs(ball.vx)
+      ball.x = paddleRight + r + 0.5
+    } else if (side === 'right' && ball.vx > 0) {
       ball.vx = -Math.abs(ball.vx)
-      ball.x = paddleLeft - r
+      ball.x = paddleLeft - r - 0.5
     }
   })
 }
@@ -710,9 +714,9 @@ export default function PongGame({
     if (!humanSide) {
       return
     }
-    let last = { up: false, down: false }
+    let last = { up: false, down: false, paddleY: null as number | null }
     let lastSentAt = 0
-    const HEARTBEAT_MS = 120
+    const SYNC_MS = 50
 
     const flush = () => {
       if (isPausedRef.current) {
@@ -723,26 +727,34 @@ export default function PongGame({
         keysRef.current,
         soloHuman
       )
-      const changed = up !== last.up || down !== last.down
-      const held = up || down
-      const dueHeartbeat = held && Date.now() - lastSentAt >= HEARTBEAT_MS
-      if (!changed && !dueHeartbeat) {
+      const paddleY = smoothStateRef.current.humanY
+      const yChanged =
+        paddleY !== null &&
+        (last.paddleY === null || Math.abs(paddleY - last.paddleY) >= 0.5)
+      const changed = up !== last.up || down !== last.down || yChanged
+      const dueSync = Date.now() - lastSentAt >= SYNC_MS
+      if (!changed && !dueSync) {
         return
       }
-      last = { up, down }
+      last = { up, down, paddleY }
       lastSentAt = Date.now()
       void fetch(`/api/games/${gameId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'input', side: humanSide, up, down }),
+        body: JSON.stringify({
+          action: 'input',
+          side: humanSide,
+          up,
+          down,
+          ...(paddleY !== null ? { paddleY } : {}),
+        }),
       })
     }
 
-    // Envoi immédiat à l’appui / relâchement (évite l’attente du poll)
     const onKey = () => flush()
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
-    const id = window.setInterval(flush, 50)
+    const id = window.setInterval(flush, SYNC_MS)
     return () => {
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
