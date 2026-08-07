@@ -1,4 +1,4 @@
 {
   "/play/page": "app/play/page.js",
-  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js"
+  "/api/games/[id]/route": "app/api/games/[id]/route.js"
 }

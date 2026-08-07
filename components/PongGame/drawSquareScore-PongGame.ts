@@ -111,7 +111,8 @@ export function drawSquareScore(
   centerX: number,
   top: number,
   cell = 10,
-  gap = 0
+  gap = 0,
+  glow = false
 ) {
   const text = String(Math.max(0, Math.min(99, Math.floor(value)))).padStart(
     2,
@@ -124,6 +125,23 @@ export function drawSquareScore(
   const y = top
 
   ctx.fillStyle = '#fff'
+  if (glow) {
+    ctx.save()
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.55)'
+    ctx.shadowBlur = 12
+    for (const ch of text) {
+      drawDigit(ctx, ch, x, y, cell, gap)
+      x += digitW + spacing
+    }
+    ctx.shadowBlur = 0
+    x = centerX - totalW / 2
+    for (const ch of text) {
+      drawDigit(ctx, ch, x, y, cell, gap)
+      x += digitW + spacing
+    }
+    ctx.restore()
+    return
+  }
   for (const ch of text) {
     drawDigit(ctx, ch, x, y, cell, gap)
     x += digitW + spacing

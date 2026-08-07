@@ -1,0 +1,97 @@
+/**
+ * Éléments de terrain canvas style CRT (ligne centrale, halo, balle carrée).
+ */
+
+const HALO_COLOR = 'rgba(255, 255, 255, 0.55)'
+
+/** Rectangle blanc avec léger halo phosphorescent. */
+export function drawHaloRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  blur = 10
+) {
+  ctx.save()
+  ctx.shadowColor = HALO_COLOR
+  ctx.shadowBlur = blur
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(x, y, w, h)
+  // Second passage net (le glow ne floute pas le cœur).
+  ctx.shadowBlur = 0
+  ctx.fillRect(x, y, w, h)
+  ctx.restore()
+}
+
+/**
+ * Pointillés verticaux au centre, avec marge haut/bas (comme l’écran CRT).
+ */
+export function drawCenterDivider(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  edgeGap = 28,
+  dash = 6,
+  gap = 8
+) {
+  const x = Math.floor(width / 2 - dash / 2)
+  const top = edgeGap
+  const bottom = height - edgeGap
+  ctx.save()
+  ctx.shadowColor = HALO_COLOR
+  ctx.shadowBlur = 6
+  ctx.fillStyle = '#fff'
+  for (let y = top; y + dash <= bottom; y += dash + gap) {
+    ctx.fillRect(x, y, dash, dash)
+  }
+  ctx.shadowBlur = 0
+  for (let y = top; y + dash <= bottom; y += dash + gap) {
+    ctx.fillRect(x, y, dash, dash)
+  }
+  ctx.restore()
+}
+
+/** Balle carrée centrée sur (cx, cy), côté ≈ 2 * radius. */
+export function drawSquareBall(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  radius: number
+) {
+  const size = Math.max(4, Math.round(radius * 2))
+  const x = Math.round(cx - size / 2)
+  const y = Math.round(cy - size / 2)
+  drawHaloRect(ctx, x, y, size, size, 8)
+}
+
+export type GoalFlash = {
+  side: 'left' | 'right'
+  until: number
+}
+
+/** Point blanc au milieu de la zone du joueur qui encaisse. */
+export function drawGoalFlash(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  flash: GoalFlash | null,
+  now: number
+) {
+  if (!flash || now >= flash.until) {
+    return
+  }
+  const life = Math.max(0, (flash.until - now) / 700)
+  const size = 14
+  const cx = flash.side === 'left' ? width * 0.25 : width * 0.75
+  const cy = height / 2
+  ctx.save()
+  ctx.globalAlpha = Math.min(1, life * 1.2)
+  ctx.shadowColor = HALO_COLOR
+  ctx.shadowBlur = 14
+  ctx.fillStyle = '#fff'
+  ctx.fillRect(cx - size / 2, cy - size / 2, size, size)
+  ctx.shadowBlur = 0
+  ctx.fillRect(cx - size / 2, cy - size / 2, size, size)
+  ctx.restore()
+}

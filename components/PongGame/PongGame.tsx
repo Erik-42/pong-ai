@@ -35,6 +35,13 @@ import {
   stepParticles,
   type Particle,
 } from '@/components/PongGame/game-fx-PongGame'
+import {
+  drawCenterDivider,
+  drawGoalFlash,
+  drawHaloRect,
+  drawSquareBall,
+  type GoalFlash,
+} from '@/components/PongGame/drawCourt-PongGame'
 
 interface PongGameProps {
   /** Toujours fourni : la physique locale sans gameId a été retirée. */
@@ -82,7 +89,8 @@ function drawServerFrame(
   live: MatchRuntimeState,
   paused: boolean,
   particles: Particle[],
-  countdownEndsAt: number | null
+  countdownEndsAt: number | null,
+  goalFlash: GoalFlash | null
 ) {
   const w = canvas.width
   const h = canvas.height
@@ -90,43 +98,39 @@ function drawServerFrame(
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, w, h)
 
-  ctx.strokeStyle = '#fff'
-  ctx.setLineDash([5, 5])
-  ctx.lineWidth = 2
-  ctx.beginPath()
-  ctx.moveTo(w / 2, 0)
-  ctx.lineTo(w / 2, h)
-  ctx.stroke()
-  ctx.setLineDash([])
+  drawCenterDivider(ctx, w, h)
 
   const leftX = 12
   const rightX = live.width - 12 - live.paddles.right.width
 
-  ctx.fillStyle = '#fff'
-  ctx.fillRect(
+  drawHaloRect(
+    ctx,
     leftX,
     live.paddles.left.y,
     live.paddles.left.width,
-    live.paddles.left.height
+    live.paddles.left.height,
+    12
   )
-  ctx.fillRect(
+  drawHaloRect(
+    ctx,
     rightX,
     live.paddles.right.y,
     live.paddles.right.width,
-    live.paddles.right.height
+    live.paddles.right.height,
+    12
   )
 
-  ctx.beginPath()
-  ctx.arc(live.ball.x, live.ball.y, live.ball.radius, 0, Math.PI * 2)
-  ctx.fill()
+  drawSquareBall(ctx, live.ball.x, live.ball.y, live.ball.radius)
 
-  if (paused) {
+  if (!paused) {
     stepParticles(particles)
   }
   drawParticles(ctx, particles)
 
-  drawSquareScore(ctx, live.score.left, w * 0.28, 16, 10, 0)
-  drawSquareScore(ctx, live.score.right, w * 0.72, 16, 10, 0)
+  drawGoalFlash(ctx, w, h, goalFlash, Date.now())
+
+  drawSquareScore(ctx, live.score.left, w * 0.28, 16, 10, 0, true)
+  drawSquareScore(ctx, live.score.right, w * 0.72, 16, 10, 0, true)
 
   if (live.status === 'waiting') {
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
@@ -144,6 +148,7 @@ function drawServerFrame(
     ctx.fillRect(0, 0, w, h)
     ctx.fillStyle = '#a2d149'
     ctx.font = '96px monospace'
+    ctx.textAlign = 'center'
     ctx.fillText(String(sec), w / 2, h / 2)
     ctx.fillStyle = '#fff'
     ctx.font = '22px monospace'
@@ -155,6 +160,7 @@ function drawServerFrame(
     ctx.fillRect(0, 0, w, h)
     ctx.fillStyle = '#fff'
     ctx.font = '36px monospace'
+    ctx.textAlign = 'center'
     ctx.fillText('PAUSE', w / 2, h / 2)
   }
 }
@@ -184,6 +190,7 @@ export default function PongGame({
   const finishSentRef = useRef(false)
   const hadMatchRef = useRef(false)
   const particlesRef = useRef<Particle[]>([])
+  const goalFlashRef = useRef<GoalFlash | null>(null)
   const lastScoreRef = useRef({ left: 0, right: 0 })
   const scorePrimedRef = useRef(false)
   const lastBallYRef = useRef<number | null>(null)
@@ -306,7 +313,8 @@ export default function PongGame({
             frame,
             isPausedRef.current,
             particlesRef.current,
-            smoother.getCountdownEndsAt()
+            smoother.getCountdownEndsAt(),
+            goalFlashRef.current
           )
         }
       } else {
@@ -356,6 +364,19 @@ export default function PongGame({
         match.score.right !== prev.right)
     ) {
       const scoredLeft = match.score.left > prev.left
+      const scoredRight = match.score.right > prev.right
+      // Point blanc au milieu de la zone du camp qui encaisse.
+      if (scoredLeft) {
+        goalFlashRef.current = {
+          side: 'right',
+          until: Date.now() + 700,
+        }
+      } else if (scoredRight) {
+        goalFlashRef.current = {
+          side: 'left',
+          until: Date.now() + 700,
+        }
+      }
       spawnBurst(
         particlesRef.current,
         scoredLeft ? match.width * 0.75 : match.width * 0.25,
@@ -514,6 +535,7 @@ export default function PongGame({
     lastBallYRef.current = null
     lastBallVxRef.current = null
     particlesRef.current = []
+    goalFlashRef.current = null
     pausedFrameRef.current = null
     smootherRef.current.reset()
     setIsPaused(false)
