@@ -10,16 +10,16 @@ import type {
   PlayerSide,
 } from '@/lib/server/game-engine/types'
 
-/** Marge Y collision (latence input + coins). */
-const PADDLE_HIT_Y_MARGIN = 32
-/** Marge Y encore plus large pour un sauvetage tardif (input en retard). */
-const PADDLE_LATE_SAVE_Y_MARGIN = 52
-/** Marge X supplémentaire (évite le tunnelling sur la largeur). */
-const PADDLE_HIT_X_MARGIN = 6
+/** Marge Y collision (epsilon anti-trou aux coins, pas une « aide »). */
+const PADDLE_HIT_Y_MARGIN = 2
+/** Marge Y pour sauvetage tardif (input réseau en retard). */
+const PADDLE_LATE_SAVE_Y_MARGIN = 10
+/** Marge X (0 : le balayage AABB + rayon gère déjà le contact). */
+const PADDLE_HIT_X_MARGIN = 0
 /** |vy| max après un rebond. */
 const MAX_BALL_VY = 5.5
 /** Distance max derrière/devant la raquette pour un sauvetage à l’arrivée d’un input. */
-const INPUT_SAVE_X_SLACK = 72
+const INPUT_SAVE_X_SLACK = 48
 /** Ticks d’attente avant de valider un but (laisse arriver paddleY ~130 ms). */
 const GOAL_GRACE_TICKS = 8
 

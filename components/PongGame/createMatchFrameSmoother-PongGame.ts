@@ -134,13 +134,17 @@ export function createMatchFrameSmoother(): MatchFrameSmoother {
         const predX = ballX + ballVx * frames
         const predY = ballY + ballVy * frames
         const dist = Math.hypot(live.ball.x - predX, live.ball.y - predY)
-        if (dist < HARD_SNAP_DIST_PX) {
+        // Rebond / renvoi : snap dur, sinon la balle repart loin de la raquette.
+        const vxFlipped =
+          Math.sign(live.ball.vx) !== Math.sign(ballVx) &&
+          (ballVx !== 0 || live.ball.vx !== 0)
+        if (vxFlipped || dist >= HARD_SNAP_DIST_PX) {
+          ballX = live.ball.x
+          ballY = live.ball.y
+        } else {
           // Correction douce vers l’autorité serveur.
           ballX = predX + (live.ball.x - predX) * 0.4
           ballY = predY + (live.ball.y - predY) * 0.4
-        } else {
-          ballX = live.ball.x
-          ballY = live.ball.y
         }
       } else {
         ballX = live.ball.x
@@ -261,6 +265,21 @@ export function createMatchFrameSmoother(): MatchFrameSmoother {
     } else if (y > live.height - ballRadius) {
       y = live.height - ballRadius
       vy = -Math.abs(vy)
+    }
+
+    // Ne pas traverser la face des raquettes en extrapolation si le contact
+    // Y est plausible (sinon la balle « rebondit » trop tôt à l’écran).
+    const leftFace = 12 + paddles.left.width + ballRadius + 0.5
+    const rightFace =
+      live.width - 12 - paddles.right.width - ballRadius - 0.5
+    const coversY = (
+      paddle: { y: number; height: number },
+      by: number
+    ) => by + ballRadius >= paddle.y && by - ballRadius <= paddle.y + paddle.height
+    if (ballVx < 0 && x < leftFace && coversY(paddles.left, y)) {
+      x = leftFace
+    } else if (ballVx > 0 && x > rightFace && coversY(paddles.right, y)) {
+      x = rightFace
     }
 
     return {
