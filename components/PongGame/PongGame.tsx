@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import './PongGame.css'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch-PongGame'
@@ -69,11 +70,15 @@ function sideLabel(
   kind: 'human' | 'ai',
   aiType?: string,
   username?: string,
-  userId?: string
+  userId?: string,
+  fallbackName?: string | null
 ) {
   if (kind === 'human') {
     if (username) {
       return username
+    }
+    if (fallbackName) {
+      return fallbackName
     }
     if (!userId) {
       return 'En attente'
@@ -174,6 +179,8 @@ export default function PongGame({
   onMatchFinished,
   onRestartDemo,
 }: PongGameProps) {
+  const { data: session } = useSession()
+  const sessionName = session?.user?.name?.trim() || null
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const boardRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
@@ -515,16 +522,18 @@ export default function PongGame({
         match.left.kind,
         match.left.aiType,
         match.left.username,
-        match.left.userId
+        match.left.userId,
+        userId && match.left.userId === userId ? sessionName : null
       ),
       rightLabel: sideLabel(
         match.right.kind,
         match.right.aiType,
         match.right.username,
-        match.right.userId
+        match.right.userId,
+        userId && match.right.userId === userId ? sessionName : null
       ),
     })
-  }, [gameId, match, onMatchFinished, apiMode])
+  }, [gameId, match, onMatchFinished, apiMode, userId, sessionName])
 
   useEffect(() => {
     finishSentRef.current = false
@@ -607,12 +616,15 @@ export default function PongGame({
   const showErrorPanel = Boolean(loadError && !isDisconnected)
 
   const rosterSource = match ?? liveRef.current
+  const sessionFallback = (sideUserId?: string) =>
+    userId && sideUserId && sideUserId === userId ? sessionName : null
   const leftPlayerLabel = rosterSource
     ? sideLabel(
         rosterSource.left.kind,
         rosterSource.left.aiType,
         rosterSource.left.username,
-        rosterSource.left.userId
+        rosterSource.left.userId,
+        sessionFallback(rosterSource.left.userId)
       )
     : '…'
   const rightPlayerLabel = rosterSource
@@ -620,7 +632,8 @@ export default function PongGame({
         rosterSource.right.kind,
         rosterSource.right.aiType,
         rosterSource.right.username,
-        rosterSource.right.userId
+        rosterSource.right.userId,
+        sessionFallback(rosterSource.right.userId)
       )
     : '…'
 

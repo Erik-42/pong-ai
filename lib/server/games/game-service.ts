@@ -6,6 +6,7 @@ import {
 } from '@prisma/client'
 import { prisma } from '@/lib/server/prisma'
 import { matchStore } from '@/lib/server/game-engine/store'
+import { ensureMatchUsernames } from '@/lib/server/games/ensure-usernames'
 import type {
   MatchRuntimeState,
   PlayerSide as RuntimeSide,
@@ -277,6 +278,7 @@ export async function getGameById(
     liveMatch.lastSpectatorAt = Date.now()
     armMatchCountdown(liveMatch)
     refreshCountdownRemaining(liveMatch)
+    ensureMatchUsernames(liveMatch)
     return {
       ok: true,
       data: { game: null, liveMatch },
