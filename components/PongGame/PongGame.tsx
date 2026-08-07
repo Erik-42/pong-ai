@@ -164,6 +164,7 @@ export default function PongGame({
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const boardRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
+  const playersRef = useRef<HTMLDivElement>(null)
   const [isPaused, setIsPaused] = useState(false)
   const [demoRestarting, setDemoRestarting] = useState(false)
   const [shareCopied, setShareCopied] = useState(false)
@@ -208,7 +209,7 @@ export default function PongGame({
   humanSideRef.current = humanSide
   soloHumanRef.current = soloHuman
 
-  useFitCanvas(rootRef, boardRef, canvasRef)
+  useFitCanvas(rootRef, boardRef, canvasRef, playersRef)
   usePlayingShell(true)
 
   useEffect(() => {
@@ -676,19 +677,19 @@ export default function PongGame({
       ) : null}
 
       <div className="pong-game__stage">
+        <div ref={playersRef} className="pong-game__players">
+          <MatchPlayers
+            leftLabel={leftPlayerLabel}
+            rightLabel={rightPlayerLabel}
+          />
+        </div>
         <div ref={boardRef} className="pong-game__board">
-          <div className="pong-game__playfield">
-            <MatchPlayers
-              leftLabel={leftPlayerLabel}
-              rightLabel={rightPlayerLabel}
-            />
-            <canvas
-              ref={canvasRef}
-              className="pong-game__canvas"
-              width={800}
-              height={600}
-            />
-          </div>
+          <canvas
+            ref={canvasRef}
+            className="pong-game__canvas"
+            width={800}
+            height={600}
+          />
         </div>
       </div>
     </div>

@@ -41,10 +41,18 @@
 }
 
 .game-selector__header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   width: 100%;
   max-width: 28rem;
   min-width: 0;
   text-align: center;
+}
+
+.game-selector__header .brand-title--menu {
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .game-selector__body {
