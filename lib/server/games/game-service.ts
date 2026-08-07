@@ -402,6 +402,13 @@ export async function updateGame(
     return err(404, 'Match live introuvable.')
   }
 
+  // Les inputs sont appliqués ~20×/s : ne pas await Pusher ici (ça bloque
+  // l’event loop et fige le ticker → balle gelée puis téléportation).
+  // Le ticker diffuse déjà ~30 fps ; join/finish restent diffusés.
+  if (action === 'input') {
+    return { ok: true, data: { match: liveMatch } }
+  }
+
   if (action !== 'finish' || liveMatch.status !== 'finished') {
     await broadcastMatchUpdate(gameId, { match: liveMatch })
   } else {

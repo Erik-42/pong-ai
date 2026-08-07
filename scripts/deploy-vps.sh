@@ -1,26 +1,73 @@
 #!/usr/bin/env bash
-# Déploiement / mise à jour Pong AI sur le VPS Basillecorp.
-# Usage (depuis une machine avec clé SSH) :
-#   bash scripts/deploy-vps.sh
-# Variables optionnelles :
-#   VPS_HOST=51.79.73.228 VPS_PORT=22021 VPS_USER=leonard APP_DIR=/opt/pong-ai
+# Déploiement / mise à jour Pong AI sur le VPS.
+#
+# Usage :
+#   1. cp scripts/deploy.env.example scripts/deploy.env
+#   2. Renseigner scripts/deploy.env (gitignoré via *.env)
+#   3. bash scripts/deploy-vps.sh
+#
+# Ou exporter les variables dans le shell / CI (jamais en dur dans ce fichier).
 
 set -euo pipefail
 
-VPS_HOST="${VPS_HOST:-51.79.73.228}"
-VPS_PORT="${VPS_PORT:-22021}"
-VPS_USER="${VPS_USER:-leonard}"
-APP_DIR="${APP_DIR:-/home/leonard/pong-ai}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DEPLOY_ENV="${DEPLOY_ENV:-$SCRIPT_DIR/deploy.env}"
+
+if [[ -f "$DEPLOY_ENV" ]]; then
+  # shellcheck disable=SC1090
+  set -a
+  # shellcheck source=/dev/null
+  source "$DEPLOY_ENV"
+  set +a
+fi
+
+require_var() {
+  local name="$1"
+  if [[ -z "${!name:-}" ]]; then
+    echo "Erreur: $name manquant." >&2
+    echo "Copie scripts/deploy.env.example → scripts/deploy.env et renseigne les valeurs," >&2
+    echo "ou exporte $name avant d’appeler ce script." >&2
+    exit 1
+  fi
+}
+
+require_var VPS_HOST
+require_var VPS_USER
+
+VPS_PORT="${VPS_PORT:-22}"
+APP_DIR="${APP_DIR:-}"
 REPO_URL="${REPO_URL:-https://github.com/Erik-42/pong-ai.git}"
 APP_PORT="${APP_PORT:-3010}"
 DOMAIN="${DOMAIN:-pong-ai.basillecorp.dev}"
 
-SSH=(ssh -p "$VPS_PORT" -o StrictHostKeyChecking=accept-new "${VPS_USER}@${VPS_HOST}")
+if [[ -z "$APP_DIR" ]]; then
+  # Chemin distant relatif au home SSH (évalué sur le serveur, pas d’user en clair).
+  APP_DIR='$HOME/pong-ai'
+fi
 
-echo "==> Connexion ${VPS_USER}@${VPS_HOST}:${VPS_PORT}"
+# Masquage pour les logs (ne jamais afficher host/user/port en clair).
+mask_host() {
+  local h="$1"
+  local n=${#h}
+  if (( n <= 4 )); then
+    echo "****"
+    return
+  fi
+  echo "${h:0:2}****${h: -2}"
+}
+
+MASKED_TARGET="$(mask_host "$VPS_USER")@$(mask_host "$VPS_HOST"):****"
+
+SSH_OPTS=(-p "$VPS_PORT" -o BatchMode=yes -o StrictHostKeyChecking=yes)
+if [[ -n "${VPS_SSH_KEY:-}" ]]; then
+  SSH_OPTS+=(-i "$VPS_SSH_KEY")
+fi
+SSH=(ssh "${SSH_OPTS[@]}" "${VPS_USER}@${VPS_HOST}")
+
+echo "==> Connexion SSH (${MASKED_TARGET})"
 "${SSH[@]}" 'echo connected; hostname; node -v 2>/dev/null || true; npm -v 2>/dev/null || true'
 
-echo "==> Déploiement distant dans ${APP_DIR}"
+echo "==> Déploiement distant"
 "${SSH[@]}" bash -s <<REMOTE
 set -euo pipefail
 APP_DIR="${APP_DIR}"
@@ -50,7 +97,7 @@ if [ ! -f .env ]; then
   sed -i "s|CHANGE_ME_openssl_rand_base64_32|\$SECRET|" .env
   sed -i "s|NEXTAUTH_URL=.*|NEXTAUTH_URL=\"https://\$DOMAIN\"|" .env
   sed -i "s|^PORT=.*|PORT=\$APP_PORT|" .env
-  echo "ATTENTION: édite \$APP_DIR/.env — DATABASE_URL obligatoire"
+  echo "ATTENTION: édite .env — DATABASE_URL obligatoire"
 fi
 
 npm ci
@@ -58,12 +105,10 @@ npx prisma migrate deploy
 npx prisma generate
 npm run build
 
-# PM2
 if ! command -v pm2 >/dev/null; then
   sudo npm i -g pm2
 fi
 
-# Adapter cwd dans ecosystem pour le chemin réel
 sed -i "s|cwd: '/opt/pong-ai'|cwd: '\$APP_DIR'|" deploy/ecosystem.config.cjs || true
 
 if pm2 describe pong-ai >/dev/null 2>&1; then
@@ -73,7 +118,6 @@ else
 fi
 pm2 save
 
-# Nginx vhost si absent
 NGINX_SRC="\$APP_DIR/deploy/nginx/pong-ai.basillecorp.dev.conf"
 NGINX_DST="/etc/nginx/sites-available/pong-ai.basillecorp.dev.conf"
 if [ -f "\$NGINX_SRC" ]; then
@@ -88,5 +132,5 @@ echo "DONE_REMOTE"
 REMOTE
 
 echo "==> Déploiement terminé."
-echo "Vérifie DNS A ${DOMAIN} → ${VPS_HOST} (pas Vercel)."
+echo "Vérifie le DNS A de ${DOMAIN} (cible = IP du VPS, pas Vercel)."
 echo "Puis: BASE_URL=https://${DOMAIN} npm run smoke:prod"

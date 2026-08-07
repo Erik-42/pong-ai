@@ -157,6 +157,36 @@ describe('GameEngine', () => {
     expect(state.score.left).toBe(0)
   })
 
+  it('sauve un point si la balle a dépassé la ligne mais touche encore la raquette', () => {
+    const state = makePlayingMatch(engine)
+    state.paddles.left.y = 250
+    state.ball.x = -2
+    state.ball.y = 300
+    state.ball.vx = -PONG_PACE.ballInitialVx
+    state.ball.vy = 0
+    engine.tick(state)
+    expect(state.score.right).toBe(0)
+    expect(state.ball.vx).toBeGreaterThan(0)
+    expect(state.ball.x).toBeGreaterThan(0)
+  })
+
+  it('sauve au moment où paddleY arrive alors que la balle a déjà dépassé', () => {
+    const state = makePlayingMatch(engine)
+    state.paddles.left.y = 50
+    state.ball.x = 8
+    state.ball.y = 300
+    state.ball.vx = -PONG_PACE.ballInitialVx
+    state.ball.vy = 0
+    engine.applyInput(state, 'left', {
+      up: false,
+      down: false,
+      paddleY: 260,
+    })
+    expect(state.score.right).toBe(0)
+    expect(state.ball.vx).toBeGreaterThan(0)
+    expect(state.paddles.left.y).toBe(260)
+  })
+
   it('ignore les inputs si la partie est finished', () => {
     const state = makePlayingMatch(engine)
     state.status = 'finished'

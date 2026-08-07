@@ -10,6 +10,7 @@
 *.userosscache
 *.sln.docstates
 *.env
+scripts/deploy.env
 manuskript-develop
 Novelist-main
 .vscode

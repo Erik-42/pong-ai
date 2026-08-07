@@ -11,9 +11,15 @@ import type {
 } from '@/lib/server/game-engine/types'
 
 /** Marge Y collision (latence input + coins). */
-const PADDLE_HIT_Y_MARGIN = 16
+const PADDLE_HIT_Y_MARGIN = 32
+/** Marge Y encore plus large pour un sauvetage tardif (input en retard). */
+const PADDLE_LATE_SAVE_Y_MARGIN = 48
+/** Marge X supplémentaire (évite le tunnelling sur la largeur). */
+const PADDLE_HIT_X_MARGIN = 6
 /** |vy| max après un rebond. */
 const MAX_BALL_VY = 5.5
+/** Distance max derrière/devant la raquette pour un sauvetage à l’arrivée d’un input. */
+const INPUT_SAVE_X_SLACK = 56
 
 type PaddleYSnapshot = { left: number; right: number }
 
@@ -89,6 +95,11 @@ export class GameEngine {
         0,
         Math.min(state.height - paddle.height, input.paddleY)
       )
+      // Input en retard : si la balle a déjà dépassé la raquette sans rebond,
+      // on sauve quand même (évite le point fantôme après un « hit » client).
+      if (state.status === 'playing' && state[side].kind === 'human') {
+        this.tryInputPaddleSave(state, side)
+      }
     }
     state.updatedAt = Date.now()
   }
@@ -209,6 +220,8 @@ export class GameEngine {
     const paddle = state.paddles[side]
     const paddleLeft = side === 'left' ? 12 : state.width - 12 - paddle.width
     const paddleRight = paddleLeft + paddle.width
+    const hitLeft = paddleLeft - PADDLE_HIT_X_MARGIN
+    const hitRight = paddleRight + PADDLE_HIT_X_MARGIN
     const r = state.ball.radius
     const ball = state.ball
 
@@ -222,8 +235,8 @@ export class GameEngine {
     const ballY1 = Math.max(prevBallY, ball.y) + r
 
     const aabbOverlap =
-      ballX0 <= paddleRight &&
-      ballX1 >= paddleLeft &&
+      ballX0 <= hitRight &&
+      ballX1 >= hitLeft &&
       ballY0 <= padY1 &&
       ballY1 >= padY0
 
@@ -273,9 +286,16 @@ export class GameEngine {
 
   private handleScore(state: MatchRuntimeState) {
     if (state.ball.x < 0) {
+      // Dernière chance : latence input — raquette un peu hors sync.
+      if (this.tryLatePaddleSave(state, 'left')) {
+        return
+      }
       state.score.right += 1
       this.resetBall(state, -1)
     } else if (state.ball.x > state.width) {
+      if (this.tryLatePaddleSave(state, 'right')) {
+        return
+      }
       state.score.left += 1
       this.resetBall(state, 1)
     }
@@ -288,6 +308,97 @@ export class GameEngine {
       state.status = 'finished'
       state.winner = 'right'
     }
+  }
+
+  /** Sauvetage si la balle a dépassé la ligne mais chevauche encore la raquette. */
+  private tryLatePaddleSave(state: MatchRuntimeState, side: PlayerSide) {
+    return this.bounceIfPaddleCoversBall(state, side, PADDLE_LATE_SAVE_Y_MARGIN, true)
+  }
+
+  /**
+   * Quand paddleY client arrive en retard : si la balle est déjà derrière /
+   * sur la raquette en allant vers le but, on rebondit quand même.
+   */
+  private tryInputPaddleSave(state: MatchRuntimeState, side: PlayerSide) {
+    if (isMatchCountdownPending(state)) {
+      return false
+    }
+    const paddle = state.paddles[side]
+    const ball = state.ball
+    const paddleLeft = side === 'left' ? 12 : state.width - 12 - paddle.width
+    const paddleRight = paddleLeft + paddle.width
+
+    if (side === 'left') {
+      if (ball.vx >= 0) {
+        return false
+      }
+      // Encore trop loin devant la raquette.
+      if (ball.x > paddleRight + INPUT_SAVE_X_SLACK) {
+        return false
+      }
+    } else {
+      if (ball.vx <= 0) {
+        return false
+      }
+      if (ball.x < paddleLeft - INPUT_SAVE_X_SLACK) {
+        return false
+      }
+    }
+
+    return this.bounceIfPaddleCoversBall(
+      state,
+      side,
+      PADDLE_LATE_SAVE_Y_MARGIN,
+      false
+    )
+  }
+
+  private bounceIfPaddleCoversBall(
+    state: MatchRuntimeState,
+    side: PlayerSide,
+    yMargin: number,
+    requirePastGoalLine: boolean
+  ) {
+    const paddle = state.paddles[side]
+    const ball = state.ball
+    const paddleLeft = side === 'left' ? 12 : state.width - 12 - paddle.width
+    const paddleRight = paddleLeft + paddle.width
+
+    if (requirePastGoalLine) {
+      if (side === 'left' && ball.x >= 0) {
+        return false
+      }
+      if (side === 'right' && ball.x <= state.width) {
+        return false
+      }
+    }
+
+    const inY =
+      ball.y + ball.radius >= paddle.y - yMargin &&
+      ball.y - ball.radius <= paddle.y + paddle.height + yMargin
+    if (!inY) {
+      return false
+    }
+
+    if (side === 'left') {
+      if (ball.vx > 0) {
+        return false
+      }
+      ball.vx = Math.abs(
+        Math.max(Math.abs(ball.vx), PONG_PACE.ballInitialVx * 0.85)
+      )
+      ball.x = paddleRight + ball.radius + 0.5
+    } else {
+      if (ball.vx < 0) {
+        return false
+      }
+      ball.vx = -Math.abs(
+        Math.max(Math.abs(ball.vx), PONG_PACE.ballInitialVx * 0.85)
+      )
+      ball.x = paddleLeft - ball.radius - 0.5
+    }
+    this.applyPaddleEnglish(ball, paddle, ball.y)
+    return true
   }
 
   private resetBall(state: MatchRuntimeState, toward: number) {

@@ -13,9 +13,10 @@ type StateUpdatePayload = {
   finished?: boolean
 }
 
-/** Intervalle de base ; le prochain poll part après la fin du précédent (anti-file). */
-const POLL_INTERVAL_MS = 40
-const POLL_INTERVAL_SLOW_MS = 80
+/** Polling rapide quand Pusher est absent / déconnecté. */
+const POLL_FAST_MS = 40
+/** Secours même avec Pusher (évite gel si les events ratent). */
+const POLL_BACKUP_MS = 70
 
 function uiSignature(match: MatchRuntimeState) {
   return [
@@ -41,6 +42,7 @@ export function useLiveMatch(gameId: string | null) {
   const [transport, setTransport] = useState<'pusher' | 'polling'>('polling')
   const [loadError, setLoadError] = useState<string | null>(null)
   const lastUiSig = useRef<string>('')
+  const pusherLiveRef = useRef(false)
 
   useEffect(() => {
     if (!gameId) {
@@ -48,6 +50,7 @@ export function useLiveMatch(gameId: string | null) {
       setMatch(null)
       setLoadError(null)
       lastUiSig.current = ''
+      pusherLiveRef.current = false
       return
     }
 
@@ -56,9 +59,13 @@ export function useLiveMatch(gameId: string | null) {
     let pollTimeoutId: number | null = null
     let consecutiveFailures = 0
     let inFlight = false
-    let lastFetchMs = POLL_INTERVAL_MS
 
     const commitMatch = (next: MatchRuntimeState) => {
+      const prev = liveRef.current
+      // Ignorer un snapshot plus vieux que celui déjà affiché.
+      if (prev && next.updatedAt < prev.updatedAt) {
+        return
+      }
       liveRef.current = next
       const sig = uiSignature(next)
       if (sig !== lastUiSig.current) {
@@ -88,7 +95,6 @@ export function useLiveMatch(gameId: string | null) {
         return
       }
       inFlight = true
-      const t0 = performance.now()
       try {
         const res = await fetch(`/api/games/${gameId}`, {
           cache: 'no-store',
@@ -130,7 +136,6 @@ export function useLiveMatch(gameId: string | null) {
           )
         }
       } finally {
-        lastFetchMs = performance.now() - t0
         inFlight = false
       }
     }
@@ -140,7 +145,7 @@ export function useLiveMatch(gameId: string | null) {
         return
       }
       stopPolling()
-      const gap = lastFetchMs > 60 ? POLL_INTERVAL_SLOW_MS : POLL_INTERVAL_MS
+      const gap = pusherLiveRef.current ? POLL_BACKUP_MS : POLL_FAST_MS
       pollTimeoutId = window.setTimeout(() => {
         void (async () => {
           await fetchMatch()
@@ -153,11 +158,14 @@ export function useLiveMatch(gameId: string | null) {
       if (cancelled || pollingStopped) {
         return
       }
-      setTransport('polling')
+      if (!pusherLiveRef.current) {
+        setTransport('polling')
+      }
       schedulePoll()
     }
 
     void fetchMatch()
+    startPolling()
 
     const channelName = matchChannelName(gameId)
     const client = getPusherClient()
@@ -167,12 +175,11 @@ export function useLiveMatch(gameId: string | null) {
     let pusherHandler: ((payload: StateUpdatePayload) => void) | null = null
 
     if (client) {
-      setTransport('pusher')
       channel = client.subscribe(channelName)
       pusherHandler = (payload: StateUpdatePayload) => {
         applyPayload(payload)
+        pusherLiveRef.current = true
         setTransport('pusher')
-        stopPolling()
       }
       channel.bind(MATCH_STATE_EVENT, pusherHandler)
 
@@ -184,8 +191,8 @@ export function useLiveMatch(gameId: string | null) {
           return
         }
         if (states.current === 'connected') {
+          pusherLiveRef.current = true
           setTransport('pusher')
-          stopPolling()
           void fetchMatch()
           return
         }
@@ -194,7 +201,8 @@ export function useLiveMatch(gameId: string | null) {
           states.current === 'unavailable' ||
           states.current === 'failed'
         ) {
-          startPolling()
+          pusherLiveRef.current = false
+          setTransport('polling')
         }
       }
 
@@ -203,12 +211,12 @@ export function useLiveMatch(gameId: string | null) {
         client.connection.unbind('state_change', onConnectionState)
       }
 
-      if (client.connection.state !== 'connected') {
-        startPolling()
+      if (client.connection.state === 'connected') {
+        pusherLiveRef.current = true
+        setTransport('pusher')
       }
     } else {
       setTransport('polling')
-      startPolling()
     }
 
     return () => {

@@ -8,14 +8,15 @@ const PURGE_EVERY_N = 60 // ~1 s
 
 /**
  * Démarre la boucle serveur (60 FPS) une seule fois.
- * setTimeout enchaîné (pas setInterval) : sous charge CPU on ne s’empile pas
- * de ticks → évite les freezes puis « rattrapage » saccadé.
+ * Horloge à pas fixe sans rattrapage : après un freeze CPU on continue
+ * sans enchaîner des dizaines de ticks (plus de « reprise brutale »).
  */
 export function ensureMatchTickerStarted() {
   const globalTicker = globalThis as unknown as {
     __pongMatchTickerStarted?: boolean
     __pongPurgeCounter?: number
     __pongTickerTimer?: ReturnType<typeof setTimeout>
+    __pongNextTickAt?: number
   }
 
   if (
@@ -26,6 +27,7 @@ export function ensureMatchTickerStarted() {
   }
   globalTicker.__pongMatchTickerStarted = true
   globalTicker.__pongPurgeCounter = 0
+  globalTicker.__pongNextTickAt = Date.now() + TICK_MS
 
   const loop = () => {
     const started = Date.now()
@@ -43,9 +45,14 @@ export function ensureMatchTickerStarted() {
         tickMatch(m.id)
       }
     } finally {
-      const elapsed = Date.now() - started
-      // Si le tick a dépassé TICK_MS, on enchaîne dès que possible sans cumul.
-      const delay = Math.max(0, TICK_MS - elapsed)
+      const next = (globalTicker.__pongNextTickAt ?? started) + TICK_MS
+      // Trop de retard : on abandonne le rattrapage (évite le burst).
+      if (next < Date.now() - TICK_MS) {
+        globalTicker.__pongNextTickAt = Date.now() + TICK_MS
+      } else {
+        globalTicker.__pongNextTickAt = next
+      }
+      const delay = Math.max(1, (globalTicker.__pongNextTickAt ?? Date.now()) - Date.now())
       globalTicker.__pongTickerTimer = setTimeout(loop, delay)
     }
   }

@@ -3,13 +3,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './PongGame.css'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
-import { MATCH_COUNTDOWN_MS } from '@/lib/game-pace'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch'
 import MatchStatus from '@/components/MatchStatus/MatchStatus'
 import MatchPlayers from '@/components/MatchPlayers/MatchPlayers'
 import { useFitCanvas } from '@/components/PongGame/useFitCanvas'
 import { usePlayingShell } from '@/components/PongGame/usePlayingShell'
 import FullscreenToggle from '@/components/FullscreenToggle/FullscreenToggle'
+import {
+  applyKeyEvent,
+  readInputForSide,
+  resolveHumanSide,
+} from '@/components/PongGame/matchInput'
+import {
+  createMatchFrameSmoother,
+  MATCH_FRAME_HITCH_MS,
+  MATCH_FRAME_TICK_MS,
+} from '@/components/PongGame/createMatchFrameSmoother'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import {
   isSfxEnabled,
@@ -57,82 +66,6 @@ function sideLabel(
     return username || 'Joueur'
   }
   return AI_LABELS[aiType ?? ''] ?? 'IA'
-}
-
-function resolveHumanSide(
-  live: MatchRuntimeState | null,
-  uid?: string | null
-): 'left' | 'right' | null {
-  if (!live) {
-    return null
-  }
-
-  if (uid) {
-    if (live.left.kind === 'human' && live.left.userId === uid) {
-      return 'left'
-    }
-    if (live.right.kind === 'human' && live.right.userId === uid) {
-      return 'right'
-    }
-  }
-
-  // Filet : un seul humain dans le match (session id absente / hydration).
-  const leftHuman = live.left.kind === 'human'
-  const rightHuman = live.right.kind === 'human'
-  if (leftHuman && !rightHuman) {
-    return 'left'
-  }
-  if (rightHuman && !leftHuman) {
-    return 'right'
-  }
-
-  return null
-}
-
-/** Solo humain : W/S et flèches contrôlent la même raquette. */
-function readInputForSide(
-  side: 'left' | 'right',
-  keys: { w: boolean; s: boolean; up: boolean; down: boolean },
-  soloHuman: boolean
-) {
-  if (soloHuman) {
-    return {
-      up: keys.w || keys.up,
-      down: keys.s || keys.down,
-    }
-  }
-  if (side === 'left') {
-    return { up: keys.w, down: keys.s }
-  }
-  return { up: keys.up, down: keys.down }
-}
-
-function applyKeyEvent(
-  keys: { w: boolean; s: boolean; up: boolean; down: boolean },
-  e: KeyboardEvent,
-  pressed: boolean
-) {
-  const code = e.code
-  const key = e.key.toLowerCase()
-
-  if (code === 'KeyW' || key === 'w' || key === 'z') {
-    // Z = position physique W sur AZERTY
-    keys.w = pressed
-    return true
-  }
-  if (code === 'KeyS' || key === 's') {
-    keys.s = pressed
-    return true
-  }
-  if (code === 'ArrowUp' || key === 'arrowup') {
-    keys.up = pressed
-    return true
-  }
-  if (code === 'ArrowDown' || key === 'arrowdown') {
-    keys.down = pressed
-    return true
-  }
-  return false
 }
 
 function drawServerFrame(
@@ -224,268 +157,6 @@ function drawServerFrame(
   }
 }
 
-const TICK_MS = 1000 / 60
-/** Au-delà : hitch GC / onglet — on ignore le gros saut de dt. */
-const HITCH_MS = 100
-const MAX_FRAME_DT_MS = 32
-
-type PaddleSnapshot = {
-  updatedAt: number
-  leftY: number
-  rightY: number
-}
-
-type SmoothingState = {
-  gameId: string
-  snapUpdatedAt: number
-  snapLeftY: number
-  snapRightY: number
-  prev: PaddleSnapshot | null
-  /** Position affichée de la raquette locale — 100 % locale (pas de resync = pas de saccades). */
-  humanY: number | null
-  humanSide: 'left' | 'right' | null
-  /** Fin locale du 3-2-1 (dérivée du remaining serveur, anti clock-skew). */
-  localCountdownEndsAt: number | null
-  countdownEpoch: number | null
-}
-
-function clampPaddleY(y: number, paddle: { height: number }, height: number) {
-  return Math.max(0, Math.min(height - paddle.height, y))
-}
-
-/** Rebond local d’affichage — AABB élargi (coins + marge). */
-function applyDisplayPaddleBounce(
-  ball: { x: number; y: number; vx: number; vy: number; radius: number },
-  paddles: MatchRuntimeState['paddles'],
-  width: number
-) {
-  const yMargin = 16
-  ;(['left', 'right'] as const).forEach((side) => {
-    const paddle = paddles[side]
-    const paddleLeft = side === 'left' ? 12 : width - 12 - paddle.width
-    const paddleRight = paddleLeft + paddle.width
-    const r = ball.radius
-    const padTop = paddle.y - yMargin
-    const padBottom = paddle.y + paddle.height + yMargin
-
-    const hit =
-      ball.x + r >= paddleLeft &&
-      ball.x - r <= paddleRight &&
-      ball.y + r >= padTop &&
-      ball.y - r <= padBottom
-
-    if (!hit) {
-      return
-    }
-
-    if (side === 'left' && ball.vx < 0) {
-      ball.vx = Math.abs(ball.vx)
-      ball.x = paddleRight + r + 0.5
-    } else if (side === 'right' && ball.vx > 0) {
-      ball.vx = -Math.abs(ball.vx)
-      ball.x = paddleLeft - r - 0.5
-    }
-  })
-}
-
-function noteSnapshot(state: SmoothingState, live: MatchRuntimeState) {
-  if (state.gameId !== live.id) {
-    state.gameId = live.id
-    state.snapUpdatedAt = live.updatedAt
-    state.snapLeftY = live.paddles.left.y
-    state.snapRightY = live.paddles.right.y
-    state.prev = null
-    state.humanY = null
-    state.humanSide = null
-    state.localCountdownEndsAt = null
-    state.countdownEpoch = null
-  }
-
-  // 3 s locales pleines à la 1ʳᵉ synchro (ne pas suivre le remaining serveur :
-  // sinon la balle peut bouger pendant que l’overlay affiche encore 2/1).
-  if (
-    live.prepReady &&
-    live.startsAt !== undefined &&
-    state.countdownEpoch !== live.startsAt
-  ) {
-    state.countdownEpoch = live.startsAt
-    state.localCountdownEndsAt = Date.now() + MATCH_COUNTDOWN_MS
-  }
-
-  if (live.updatedAt === state.snapUpdatedAt) {
-    return
-  }
-
-  if (state.snapUpdatedAt > 0) {
-    state.prev = {
-      updatedAt: state.snapUpdatedAt,
-      leftY: state.snapLeftY,
-      rightY: state.snapRightY,
-    }
-  }
-
-  state.snapUpdatedAt = live.updatedAt
-  state.snapLeftY = live.paddles.left.y
-  state.snapRightY = live.paddles.right.y
-}
-
-function isLocalCountdownActive(state: SmoothingState, now: number) {
-  return (
-    state.localCountdownEndsAt !== null && now < state.localCountdownEndsAt
-  )
-}
-
-function remotePaddleY(
-  side: 'left' | 'right',
-  live: MatchRuntimeState,
-  now: number,
-  state: SmoothingState
-): number {
-  const currentY = live.paddles[side].y
-  const prev = state.prev
-  if (!prev || prev.updatedAt >= live.updatedAt) {
-    return currentY
-  }
-
-  const duration = live.updatedAt - prev.updatedAt
-  if (duration <= 0) {
-    return currentY
-  }
-
-  const prevY = side === 'left' ? prev.leftY : prev.rightY
-  // `now` et updatedAt doivent être en même base (Date.now)
-  const elapsedFromPrev = Math.max(0, now - prev.updatedAt)
-  if (elapsedFromPrev <= duration) {
-    const alpha = Math.min(1, elapsedFromPrev / duration)
-    return prevY + (currentY - prevY) * alpha
-  }
-
-  const velocity = (currentY - prevY) / duration
-  // Extrapolation plus longue : snapshots espacés → IA moins « en retard »
-  const ahead = Math.min(Math.max(0, now - live.updatedAt), TICK_MS * 10)
-  return clampPaddleY(
-    currentY + velocity * ahead,
-    live.paddles[side],
-    live.height
-  )
-}
-
-/**
- * Extrapolation balle entre snapshots + prédiction raquette locale / interpolation distante.
- */
-function smoothLiveState(
-  live: MatchRuntimeState,
-  opts: {
-    now: number
-    dtMs: number
-    humanSide: 'left' | 'right' | null
-    soloHuman: boolean
-    keys: { w: boolean; s: boolean; up: boolean; down: boolean }
-  },
-  state: SmoothingState
-): MatchRuntimeState {
-  noteSnapshot(state, live)
-
-  const elapsed = Math.max(0, opts.now - live.updatedAt)
-  // Plus d’anticipation entre snapshots pour masquer la latence réseau
-  const frames = Math.min(elapsed / TICK_MS, 12)
-  const dtMs = Math.min(Math.max(opts.dtMs, 0), MAX_FRAME_DT_MS)
-
-  const paddles = {
-    left: { ...live.paddles.left },
-    right: { ...live.paddles.right },
-  }
-
-  ;(['left', 'right'] as const).forEach((side) => {
-    if (opts.humanSide === side) {
-      const { up, down } = readInputForSide(
-        side,
-        opts.keys,
-        opts.soloHuman
-      )
-      const paddle = paddles[side]
-
-      // Init une seule fois ; ensuite affichage 100 % local (sinon latence = saccades).
-      if (state.humanY === null || state.humanSide !== side) {
-        state.humanY = live.paddles[side].y
-        state.humanSide = side
-      }
-
-      if (dtMs > 0) {
-        const step = paddle.speed * (dtMs / TICK_MS)
-        let y = state.humanY
-        if (up && !down) {
-          y -= step
-        } else if (down && !up) {
-          y += step
-        }
-        state.humanY = clampPaddleY(y, paddle, live.height)
-      }
-
-      paddle.y = state.humanY
-      return
-    }
-
-    paddles[side].y = remotePaddleY(side, live, opts.now, state)
-  })
-
-  if (
-    live.status !== 'playing' ||
-    !live.prepReady ||
-    isLocalCountdownActive(state, opts.now) ||
-    (live.startsAt !== undefined &&
-      state.localCountdownEndsAt === null &&
-      opts.now < live.startsAt)
-  ) {
-    return {
-      ...live,
-      // Force le centre tant que le 3-2-1 local tourne (évite balle serveur anticipée).
-      ball: isLocalCountdownActive(state, opts.now)
-        ? {
-            ...live.ball,
-            x: live.width / 2,
-            y: live.height / 2,
-          }
-        : live.ball,
-      paddles,
-    }
-  }
-
-  let ballX = live.ball.x + live.ball.vx * frames
-  let ballY = live.ball.y + live.ball.vy * frames
-  let vx = live.ball.vx
-  let vy = live.ball.vy
-
-  // Rebonds haut/bas approximatifs pour éviter que la balle « sorte » visuellement.
-  if (ballY < live.ball.radius) {
-    ballY = live.ball.radius
-    vy = Math.abs(vy)
-  } else if (ballY > live.height - live.ball.radius) {
-    ballY = live.height - live.ball.radius
-    vy = -Math.abs(vy)
-  }
-
-  const displayBall = {
-    x: ballX,
-    y: ballY,
-    vx,
-    vy,
-    radius: live.ball.radius,
-  }
-  applyDisplayPaddleBounce(displayBall, paddles, live.width)
-
-  return {
-    ...live,
-    ball: {
-      ...live.ball,
-      x: displayBall.x,
-      y: displayBall.y,
-      vx: displayBall.vx,
-      vy: displayBall.vy,
-    },
-    paddles,
-  }
-}
 
 export default function PongGame({
   gameId,
@@ -503,17 +174,7 @@ export default function PongGame({
   const [shareCopied, setShareCopied] = useState(false)
   const isPausedRef = useRef(false)
   const pausedFrameRef = useRef<MatchRuntimeState | null>(null)
-  const smoothStateRef = useRef<SmoothingState>({
-    gameId: '',
-    snapUpdatedAt: 0,
-    snapLeftY: 0,
-    snapRightY: 0,
-    prev: null,
-    humanY: null,
-    humanSide: null,
-    localCountdownEndsAt: null,
-    countdownEpoch: null,
-  })
+  const smootherRef = useRef(createMatchFrameSmoother())
   isPausedRef.current = isPaused
 
   const keysRef = useRef({ w: false, s: false, up: false, down: false })
@@ -572,18 +233,18 @@ export default function PongGame({
     canvas.width = 800
     canvas.height = 600
 
+    const smoother = smootherRef.current
     let raf = 0
     let lastTs = 0
     const loop = (ts: number) => {
-      let dtMs = lastTs === 0 ? TICK_MS : ts - lastTs
-      // Sous charge / retour d’onglet : éviter un énorme pas qui fige ou téléporte.
-      if (dtMs > HITCH_MS) {
-        dtMs = TICK_MS
+      let dtMs = lastTs === 0 ? MATCH_FRAME_TICK_MS : ts - lastTs
+      if (dtMs > MATCH_FRAME_HITCH_MS) {
+        dtMs = MATCH_FRAME_TICK_MS
       }
       lastTs = ts
       const snap = liveRef.current
       if (snap) {
-        // Toujours dériver le côté depuis le snapshot live (pas seulement le state React)
+        smoother.onSnapshot(snap)
         const sideNow =
           resolveHumanSide(snap, userIdRef.current) ?? humanSideRef.current
         const humans =
@@ -591,57 +252,60 @@ export default function PongGame({
           (snap.right.kind === 'human' ? 1 : 0)
         const soloNow = humans === 1
 
-        // Son de rebond raquette : inversion de vx près d’une raquette
-        if (!isPausedRef.current && snap.status === 'playing') {
+        let frame: MatchRuntimeState | null
+        if (isPausedRef.current) {
+          if (!pausedFrameRef.current) {
+            pausedFrameRef.current = smoother.sample({
+              now: Date.now(),
+              dtMs: 0,
+              humanSide: sideNow,
+              soloHuman: soloNow,
+              keys: keysRef.current,
+            })
+          }
+          frame = pausedFrameRef.current
+        } else {
+          pausedFrameRef.current = null
+          frame = smoother.sample({
+            now: Date.now(),
+            dtMs,
+            humanSide: sideNow,
+            soloHuman: soloNow,
+            keys: keysRef.current,
+          })
+        }
+
+        if (frame && !isPausedRef.current && frame.status === 'playing') {
           const prevVx = lastBallVxRef.current
-          const vx = snap.ball.vx
-          if (prevVx !== null && prevVx !== 0 && vx !== 0 && Math.sign(prevVx) !== Math.sign(vx)) {
-            const nearLeft = snap.ball.x < snap.width * 0.4
-            const nearRight = snap.ball.x > snap.width * 0.6
-            if ((prevVx < 0 && vx > 0 && nearLeft) || (prevVx > 0 && vx < 0 && nearRight)) {
+          const vx = frame.ball.vx
+          if (
+            prevVx !== null &&
+            prevVx !== 0 &&
+            vx !== 0 &&
+            Math.sign(prevVx) !== Math.sign(vx)
+          ) {
+            const nearLeft = frame.ball.x < frame.width * 0.4
+            const nearRight = frame.ball.x > frame.width * 0.6
+            if (
+              (prevVx < 0 && vx > 0 && nearLeft) ||
+              (prevVx > 0 && vx < 0 && nearRight)
+            ) {
               playPaddleHit()
             }
           }
           lastBallVxRef.current = vx
         }
-        let frame: MatchRuntimeState
-        if (isPausedRef.current) {
-          if (!pausedFrameRef.current) {
-            pausedFrameRef.current = smoothLiveState(
-              snap,
-              {
-                now: Date.now(),
-                dtMs: 0,
-                humanSide: sideNow,
-                soloHuman: soloNow,
-                keys: keysRef.current,
-              },
-              smoothStateRef.current
-            )
-          }
-          frame = pausedFrameRef.current
-        } else {
-          pausedFrameRef.current = null
-          frame = smoothLiveState(
-            snap,
-            {
-              now: Date.now(),
-              dtMs,
-              humanSide: sideNow,
-              soloHuman: soloNow,
-              keys: keysRef.current,
-            },
-            smoothStateRef.current
+
+        if (frame) {
+          drawServerFrame(
+            ctx,
+            canvas,
+            frame,
+            isPausedRef.current,
+            particlesRef.current,
+            smoother.getCountdownEndsAt()
           )
         }
-        drawServerFrame(
-          ctx,
-          canvas,
-          frame,
-          isPausedRef.current,
-          particlesRef.current,
-          smoothStateRef.current.localCountdownEndsAt
-        )
       } else {
         ctx.fillStyle = '#000'
         ctx.fillRect(0, 0, canvas.width, canvas.height)
@@ -734,7 +398,7 @@ export default function PongGame({
     }
     let last = { up: false, down: false, paddleY: null as number | null }
     let lastSentAt = 0
-    const SYNC_MS = 50
+    const SYNC_MS = 16
 
     const flush = () => {
       if (isPausedRef.current) {
@@ -745,10 +409,10 @@ export default function PongGame({
         keysRef.current,
         soloHuman
       )
-      const paddleY = smoothStateRef.current.humanY
+      const paddleY = smootherRef.current.getHumanY()
       const yChanged =
         paddleY !== null &&
-        (last.paddleY === null || Math.abs(paddleY - last.paddleY) >= 0.5)
+        (last.paddleY === null || Math.abs(paddleY - last.paddleY) >= 0.2)
       const changed = up !== last.up || down !== last.down || yChanged
       const dueSync = Date.now() - lastSentAt >= SYNC_MS
       if (!changed && !dueSync) {
@@ -767,6 +431,24 @@ export default function PongGame({
           ...(paddleY !== null ? { paddleY } : {}),
         }),
       })
+        .then(async (res) => {
+          if (!res.ok) {
+            return
+          }
+          const data = (await res.json()) as { match?: MatchRuntimeState }
+          const next = data.match
+          if (!next) {
+            return
+          }
+          const prev = liveRef.current
+          if (prev && next.updatedAt < prev.updatedAt) {
+            return
+          }
+          liveRef.current = next
+        })
+        .catch(() => {
+          /* sync best-effort */
+        })
     }
 
     const onKey = () => flush()
@@ -814,17 +496,7 @@ export default function PongGame({
     lastBallVxRef.current = null
     particlesRef.current = []
     pausedFrameRef.current = null
-    smoothStateRef.current = {
-      gameId: '',
-      snapUpdatedAt: 0,
-      snapLeftY: 0,
-      snapRightY: 0,
-      prev: null,
-      humanY: null,
-      humanSide: null,
-      localCountdownEndsAt: null,
-      countdownEpoch: null,
-    }
+    smootherRef.current.reset()
     setIsPaused(false)
   }, [gameId])
 

@@ -14,11 +14,13 @@ Stack : Next.js (`next start`) + PostgreSQL + Nginx (TLS) + PM2 ou systemd.
 - Nginx + Certbot (Let’s Encrypt)
 - Accès SSH + pare-feu : **22**, **80**, **443** ouverts ; **ne pas** exposer le port Node publiquement
 
-Répertoire suggéré : `/home/leonard/pong-ai` (VPS actuel) ou `/opt/pong-ai`
+Répertoire suggéré : `$HOME/pong-ai` ou `/opt/pong-ai` (selon le VPS).
 
-**VPS Basillecorp (réf.)** : `leonard@51.79.73.228` port SSH **22021**  
-App : PM2 `pong-ai` (`~/.local/bin/pm2`) sur port **3010** · Postgres Docker `pong-ai-postgres` sur `127.0.0.1:5433`  
-Nginx : vhost `pong-ai.basillecorp.dev.conf` · **DNS A → VPS** (cutover fait, 6 août 2026)  
+Accès SSH, IP, port et utilisateur : **uniquement** dans `scripts/deploy.env`
+(local, gitignoré) ou secrets GitHub Actions — **jamais** commités dans le dépôt.
+
+App : PM2 `pong-ai` sur le port Node configuré (souvent `3010`) · Postgres en local/Docker  
+Nginx : vhost du domaine · DNS A → IP du VPS (pas Vercel)  
 Smoke : `BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod` → `SMOKE_PROD_OK`
 
 ---
@@ -174,18 +176,21 @@ se connecte en SSH au VPS, fait `git pull`, build, puis `pm2 reload`.
 
 | Secret | Exemple | Rôle |
 |--------|---------|------|
-| `VPS_HOST` | `51.79.73.228` | IP du VPS |
-| `VPS_PORT` | `22021` | Port SSH |
-| `VPS_USER` | `leonard` | Utilisateur SSH |
-| `VPS_SSH_KEY` | clé privée PEM | Clé sans passphrase (ou agent) |
-| `VPS_APP_DIR` | `/home/leonard/pong-ai` | Optionnel (défaut `$HOME/pong-ai`) |
+| Secret | Exemple / rôle |
+|--------|----------------|
+| `VPS_HOST` | IP ou hostname du VPS |
+| `VPS_PORT` | Port SSH |
+| `VPS_USER` | Utilisateur SSH |
+| `VPS_SSH_KEY` | Clé privée PEM (sans passphrase, ou agent) |
+| `VPS_APP_DIR` | Optionnel — répertoire app (défaut `$HOME/pong-ai`) |
 
-Prérequis sur le VPS : dépôt git cloné depuis `https://github.com/Erik-42/pong-ai.git`
-(ou `bash scripts/deploy-vps.sh` une première fois), Node 20+, PM2, `.env` déjà en place.
+Prérequis sur le VPS : dépôt git cloné, Node 20+, PM2, `.env` déjà en place.
 
 Déploiement manuel :
 
 ```bash
+cp scripts/deploy.env.example scripts/deploy.env
+# éditer scripts/deploy.env (VPS_HOST, VPS_USER, VPS_PORT, …)
 bash scripts/deploy-vps.sh
 # ou : Actions → Deploy production → Run workflow
 ```
