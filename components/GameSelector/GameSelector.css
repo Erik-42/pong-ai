@@ -76,37 +76,8 @@
   align-self: flex-start;
 }
 
-.game-selector__title {
-  font-family: var(--font-press-start), 'Press Start 2P', monospace;
-  font-size: clamp(1.15rem, 5vw, 2.75rem);
-  line-height: 1.35;
-  margin-top: 0;
-  margin-bottom: 0.65rem;
-  color: var(--color-text-main);
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  overflow-wrap: anywhere;
-  max-width: 100%;
-  text-shadow:
-    0 0 1px var(--color-text-main),
-    0 0 14px rgba(162, 209, 73, 0.35);
-}
-
-.game-selector__title-link {
-  color: inherit;
-  text-decoration: none;
-  display: inline-block;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-}
-
-.game-selector__title-link:hover {
-  color: var(--color-brand-neon);
-}
-
-.game-selector__title-link:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 4px;
+.game-selector__header:has(.game-selector__demo-cta) .brand-title--menu {
+  margin-bottom: 0.85rem;
 }
 
 .game-selector__toolbar {
@@ -124,10 +95,6 @@
   width: 100%;
   padding: 0.7rem 1.5rem;
   font-size: 0.95rem;
-}
-
-.game-selector__header:has(.game-selector__demo-cta) .game-selector__title {
-  margin-bottom: 0.85rem;
 }
 
 .game-selector__demo-cta {
@@ -359,7 +326,7 @@
     padding: 0.65rem 0.65rem 1rem;
   }
 
-  .game-selector__title {
+  .brand-title--menu {
     font-size: clamp(1.25rem, 8vw, 1.75rem);
     letter-spacing: 0.04em;
   }

@@ -7,5 +7,7 @@
   "/api/presence/route": "app/api/presence/route.js",
   "/api/ai/stats/route": "app/api/ai/stats/route.js",
   "/api/games/route": "app/api/games/route.js",
-  "/api/games/[id]/route": "app/api/games/[id]/route.js"
+  "/api/games/[id]/route": "app/api/games/[id]/route.js",
+  "/favicon.ico/route": "app/favicon.ico/route.js",
+  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js"
 }

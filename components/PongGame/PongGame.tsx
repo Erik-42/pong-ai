@@ -118,8 +118,8 @@ function drawServerFrame(
   }
   drawParticles(ctx, particles)
 
-  drawSquareScore(ctx, live.score.left, w * 0.28, 16, 9, 2)
-  drawSquareScore(ctx, live.score.right, w * 0.72, 16, 9, 2)
+  drawSquareScore(ctx, live.score.left, w * 0.28, 16, 10, 0)
+  drawSquareScore(ctx, live.score.right, w * 0.72, 16, 10, 0)
 
   if (live.status === 'waiting') {
     ctx.fillStyle = 'rgba(0,0,0,0.35)'

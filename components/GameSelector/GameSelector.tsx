@@ -11,6 +11,7 @@ import Modal from '@/components/Modal/Modal'
 import LeaderboardList from '@/components/LeaderboardList/LeaderboardList'
 import ResultsList from '@/components/ResultsList/ResultsList'
 import LiveActivity from '@/components/LiveActivity/LiveActivity'
+import BrandTitle from '@/components/BrandTitle/BrandTitle'
 import PongGame from '@/components/PongGame/PongGame'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import Stats from '@/components/Stats/Stats'
@@ -525,11 +526,7 @@ export default function GameSelector() {
     <div className="game-selector">
       <div className="game-selector__layout">
         <header className="game-selector__header">
-          <h1 className="game-selector__title">
-            <Link className="game-selector__title-link" href="/">
-              PONG AI
-            </Link>
-          </h1>
+          <BrandTitle size="menu" href="/" />
 
           {status !== 'authenticated' ? (
             <div className="game-selector__demo-cta">

@@ -103,14 +103,15 @@ function digitWidth(cell: number, gap: number) {
 
 /**
  * Dessine un score 00–99 centré horizontalement sur `centerX`.
+ * Les carrés d’un même chiffre sont jointifs (gap = 0 par défaut).
  */
 export function drawSquareScore(
   ctx: CanvasRenderingContext2D,
   value: number,
   centerX: number,
   top: number,
-  cell = 8,
-  gap = 2
+  cell = 10,
+  gap = 0
 ) {
   const text = String(Math.max(0, Math.min(99, Math.floor(value)))).padStart(
     2,

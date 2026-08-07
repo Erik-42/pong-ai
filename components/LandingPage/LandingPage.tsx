@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
+import BrandTitle from '@/components/BrandTitle/BrandTitle'
 import LandingFeature from '@/components/LandingFeature/LandingFeature'
 import './LandingPage.css'
 
@@ -10,10 +11,7 @@ export default function LandingPage() {
         <section className="landing-page__copy" aria-labelledby="landing-page-title">
           <div className="landing-page__copy-inner">
             <header className="landing-page__intro">
-              <h1 id="landing-page-title" className="landing-page__brand">
-                <span className="landing-page__brand-pong">PONG</span>{' '}
-                <span className="landing-page__brand-ai">AI</span>
-              </h1>
+              <BrandTitle id="landing-page-title" size="hero" />
               <div className="landing-page__rule" aria-hidden="true" />
               <p className="landing-page__tagline">JOUEZ. DÉFIEZ. APPRENEZ.</p>
             </header>
