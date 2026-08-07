@@ -5,7 +5,7 @@ import { COURT_PAD_X } from '@/lib/court-layout'
 
 const LOGICAL_WIDTH = 800
 const LOGICAL_HEIGHT = 600
-const EDGE_PAD = 8
+const EDGE_PAD = 2
 
 function viewportBottom(): number {
   const vv = window.visualViewport

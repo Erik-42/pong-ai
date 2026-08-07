@@ -1,5 +1,5 @@
 .crt-frame {
-  --crt-mask: url('/crt-outer-mask-v3.png');
+  --crt-mask: url('/crt-outer-mask-v5.png');
 
   display: block;
   box-sizing: border-box;
@@ -35,7 +35,7 @@
   height: 100%;
   overflow: hidden;
   background: #000;
-  border-radius: 11% / 13%;
+  border-radius: 4% / 5%;
 }
 
 .crt-frame__content {
@@ -118,7 +118,7 @@
     inset 1px 2px 0 0 rgba(255, 255, 255, 0.06),
     inset 0 0 28px 8px rgba(0, 0, 0, 0.45),
     inset 0 0 55px 16px rgba(0, 0, 0, 0.28);
-  border-radius: 11% / 13%;
+  border-radius: 4% / 5%;
 }
 
 .crt-frame__bezel {
@@ -126,7 +126,7 @@
   position: absolute;
   inset: 0;
   z-index: 6;
-  background: url('/crt-bezel-v3.png') center / 100% 100% no-repeat;
+  background: url('/crt-bezel-v5.png') center / 100% 100% no-repeat;
 }
 
 @media (max-width: 480px) {

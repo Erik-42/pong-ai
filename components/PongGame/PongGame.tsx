@@ -45,10 +45,12 @@ import {
   resetBallTrail,
   type GoalFlash,
 } from '@/components/PongGame/drawCourt-PongGame'
+import { blitCrtBarrel } from '@/components/PongGame/blitCrtBarrel-PongGame'
 import {
   COURT_LINE_GAP,
   COURT_PAD_X,
   COURT_SCORE_TOP,
+  CRT_BARREL_STRENGTH,
 } from '@/lib/court-layout'
 
 interface PongGameProps {
@@ -102,21 +104,23 @@ function drawServerFrame(
   paused: boolean,
   particles: Particle[],
   countdownEndsAt: number | null,
-  goalFlash: GoalFlash | null
+  goalFlash: GoalFlash | null,
+  buffer: HTMLCanvasElement,
+  bufferCtx: CanvasRenderingContext2D
 ) {
   const w = canvas.width
   const h = canvas.height
 
-  ctx.fillStyle = '#000'
-  ctx.fillRect(0, 0, w, h)
+  bufferCtx.fillStyle = '#000'
+  bufferCtx.fillRect(0, 0, w, h)
 
-  drawCenterDivider(ctx, w, h, COURT_LINE_GAP)
+  drawCenterDivider(bufferCtx, w, h, COURT_LINE_GAP)
 
   const leftX = COURT_PAD_X
   const rightX = live.width - COURT_PAD_X - live.paddles.right.width
 
   drawHaloRect(
-    ctx,
+    bufferCtx,
     leftX,
     live.paddles.left.y,
     live.paddles.left.width,
@@ -124,7 +128,7 @@ function drawServerFrame(
     12
   )
   drawHaloRect(
-    ctx,
+    bufferCtx,
     rightX,
     live.paddles.right.y,
     live.paddles.right.width,
@@ -132,21 +136,37 @@ function drawServerFrame(
     12
   )
 
-  drawSquareBall(ctx, live.ball.x, live.ball.y, live.ball.radius)
+  drawSquareBall(bufferCtx, live.ball.x, live.ball.y, live.ball.radius)
 
   if (!paused) {
     stepParticles(particles)
   }
-  drawParticles(ctx, particles)
+  drawParticles(bufferCtx, particles)
 
-  drawGoalFlash(ctx, w, h, goalFlash, Date.now())
+  drawGoalFlash(bufferCtx, w, h, goalFlash, Date.now())
 
-  drawSquareScore(ctx, live.score.left, w * 0.28, COURT_SCORE_TOP, 10, 0, true)
-  drawSquareScore(ctx, live.score.right, w * 0.72, COURT_SCORE_TOP, 10, 0, true)
+  drawSquareScore(
+    bufferCtx,
+    live.score.left,
+    w * 0.28,
+    COURT_SCORE_TOP,
+    10,
+    0,
+    true
+  )
+  drawSquareScore(
+    bufferCtx,
+    live.score.right,
+    w * 0.72,
+    COURT_SCORE_TOP,
+    10,
+    0,
+    true
+  )
 
   if (live.status === 'waiting') {
-    ctx.fillStyle = 'rgba(0,0,0,0.35)'
-    ctx.fillRect(0, 0, w, h)
+    bufferCtx.fillStyle = 'rgba(0,0,0,0.35)'
+    bufferCtx.fillRect(0, 0, w, h)
   }
 
   const now = Date.now()
@@ -156,25 +176,27 @@ function drawServerFrame(
     now < countdownEndsAt
   ) {
     const sec = Math.max(1, Math.ceil((countdownEndsAt - now) / 1000))
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
-    ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#a2d149'
-    ctx.font = '96px monospace'
-    ctx.textAlign = 'center'
-    ctx.fillText(String(sec), w / 2, h / 2)
-    ctx.fillStyle = '#fff'
-    ctx.font = '22px monospace'
-    ctx.fillText('Prépare-toi…', w / 2, h / 2 + 56)
+    bufferCtx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+    bufferCtx.fillRect(0, 0, w, h)
+    bufferCtx.fillStyle = '#a2d149'
+    bufferCtx.font = '96px monospace'
+    bufferCtx.textAlign = 'center'
+    bufferCtx.fillText(String(sec), w / 2, h / 2)
+    bufferCtx.fillStyle = '#fff'
+    bufferCtx.font = '22px monospace'
+    bufferCtx.fillText('Prépare-toi…', w / 2, h / 2 + 56)
   }
 
   if (paused) {
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)'
-    ctx.fillRect(0, 0, w, h)
-    ctx.fillStyle = '#fff'
-    ctx.font = '36px monospace'
-    ctx.textAlign = 'center'
-    ctx.fillText('PAUSE', w / 2, h / 2)
+    bufferCtx.fillStyle = 'rgba(0, 0, 0, 0.5)'
+    bufferCtx.fillRect(0, 0, w, h)
+    bufferCtx.fillStyle = '#fff'
+    bufferCtx.font = '36px monospace'
+    bufferCtx.textAlign = 'center'
+    bufferCtx.fillText('PAUSE', w / 2, h / 2)
   }
+
+  blitCrtBarrel(ctx, buffer, w, h, CRT_BARREL_STRENGTH)
 }
 
 
@@ -257,6 +279,14 @@ export default function PongGame({
     canvas.width = 800
     canvas.height = 600
 
+    const buffer = document.createElement('canvas')
+    buffer.width = 800
+    buffer.height = 600
+    const bufferCtx = buffer.getContext('2d')
+    if (!bufferCtx) {
+      return
+    }
+
     const smoother = smootherRef.current
     let raf = 0
     let lastTs = 0
@@ -328,7 +358,9 @@ export default function PongGame({
             isPausedRef.current,
             particlesRef.current,
             smoother.getCountdownEndsAt(),
-            goalFlashRef.current
+            goalFlashRef.current,
+            buffer,
+            bufferCtx
           )
         }
       } else {

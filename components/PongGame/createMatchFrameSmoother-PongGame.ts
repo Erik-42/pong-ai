@@ -1,5 +1,6 @@
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { MATCH_COUNTDOWN_MS } from '@/lib/game-pace'
+import { COURT_PAD_Y, COURT_WALL_Y } from '@/lib/court-layout'
 import { readInputForSide, type MatchKeys } from '@/components/PongGame/matchInput-PongGame'
 
 const TICK_MS = 1000 / 60
@@ -32,7 +33,10 @@ type PaddleSnapshot = {
 }
 
 function clampPaddleY(y: number, paddle: { height: number }, height: number) {
-  return Math.max(0, Math.min(height - paddle.height, y))
+  return Math.max(
+    COURT_PAD_Y,
+    Math.min(height - paddle.height - COURT_PAD_Y, y)
+  )
 }
 
 function ballSig(b: MatchRuntimeState['ball']) {
@@ -267,11 +271,11 @@ export function createMatchFrameSmoother(): MatchFrameSmoother {
     let y = ballY + ballVy * frames
     let vy = ballVy
 
-    if (y < ballRadius) {
-      y = ballRadius
+    if (y - ballRadius < COURT_WALL_Y) {
+      y = COURT_WALL_Y + ballRadius
       vy = Math.abs(vy)
-    } else if (y > live.height - ballRadius) {
-      y = live.height - ballRadius
+    } else if (y + ballRadius > live.height - COURT_WALL_Y) {
+      y = live.height - COURT_WALL_Y - ballRadius
       vy = -Math.abs(vy)
     }
 

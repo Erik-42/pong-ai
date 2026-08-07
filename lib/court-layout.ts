@@ -2,6 +2,12 @@
  * Marges terrain pour rester dans la zone visible du tube CRT (mask bombé).
  * Utilisées à la fois au rendu et dans la physique serveur.
  */
-export const COURT_PAD_X = 44
-export const COURT_SCORE_TOP = 44
-export const COURT_LINE_GAP = 64
+export const COURT_PAD_X = 36
+/** Limite haut/bas de la balle = bord intérieur du CRT. */
+export const COURT_WALL_Y = 16
+/** Clamp Y des raquettes (légèrement à l’intérieur du verre). */
+export const COURT_PAD_Y = 10
+export const COURT_SCORE_TOP = 48
+export const COURT_LINE_GAP = 52
+/** Intensité de la compression verticale aux bords (raquettes / coins TV). */
+export const CRT_BARREL_STRENGTH = 0.14

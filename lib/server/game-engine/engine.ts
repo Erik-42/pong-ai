@@ -1,5 +1,5 @@
 import { PONG_PACE } from '@/lib/game-pace'
-import { COURT_PAD_X } from '@/lib/court-layout'
+import { COURT_PAD_X, COURT_PAD_Y, COURT_WALL_Y } from '@/lib/court-layout'
 import { getAIMove } from '@/lib/server/ai/registry'
 import {
   isMatchCountdownPending,
@@ -102,8 +102,8 @@ export class GameEngine {
     if (typeof input.paddleY === 'number' && Number.isFinite(input.paddleY)) {
       const paddle = state.paddles[side]
       paddle.y = Math.max(
-        0,
-        Math.min(state.height - paddle.height, input.paddleY)
+        COURT_PAD_Y,
+        Math.min(state.height - paddle.height - COURT_PAD_Y, input.paddleY)
       )
       // Sauvetage uniquement pendant la grâce de but (pas en approche).
       if (state.status === 'playing' && state[side].kind === 'human') {
@@ -189,8 +189,8 @@ export class GameEngine {
         Number.isFinite(input.paddleY)
       ) {
         paddle.y = Math.max(
-          0,
-          Math.min(state.height - paddle.height, input.paddleY)
+          COURT_PAD_Y,
+          Math.min(state.height - paddle.height - COURT_PAD_Y, input.paddleY)
         )
         return
       }
@@ -201,7 +201,10 @@ export class GameEngine {
       } else if (input.down) {
         delta = paddle.speed
       }
-      paddle.y = Math.max(0, Math.min(state.height - paddle.height, paddle.y + delta))
+      paddle.y = Math.max(
+        COURT_PAD_Y,
+        Math.min(state.height - paddle.height - COURT_PAD_Y, paddle.y + delta)
+      )
     })
   }
 
@@ -211,11 +214,11 @@ export class GameEngine {
     state.ball.x += state.ball.vx
     state.ball.y += state.ball.vy
 
-    if (state.ball.y - state.ball.radius <= 0) {
-      state.ball.y = state.ball.radius
+    if (state.ball.y - state.ball.radius <= COURT_WALL_Y) {
+      state.ball.y = COURT_WALL_Y + state.ball.radius
       state.ball.vy = Math.abs(state.ball.vy)
-    } else if (state.ball.y + state.ball.radius >= state.height) {
-      state.ball.y = state.height - state.ball.radius
+    } else if (state.ball.y + state.ball.radius >= state.height - COURT_WALL_Y) {
+      state.ball.y = state.height - COURT_WALL_Y - state.ball.radius
       state.ball.vy = -Math.abs(state.ball.vy)
     }
 
