@@ -9,7 +9,7 @@ type MatchPlayersProps = {
 
 /**
  * Affiche les noms des côtés (humain ou IA) juste au-dessus du cadre de jeu.
- * Les labels restent dans la largeur du canvas (ellipsis si trop longs).
+ * Largeur alignée sur la zone utile CRT (pas le bezel).
  */
 export default function MatchPlayers({ leftLabel, rightLabel }: MatchPlayersProps) {
   return (

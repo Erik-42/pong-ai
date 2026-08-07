@@ -211,6 +211,7 @@
   min-width: 0;
   box-sizing: border-box;
   justify-self: center;
+  /* Largeur fine fixée par useFitCanvas (zone utile CRT). */
 }
 
 .pong-game__board {

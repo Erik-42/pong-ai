@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, type RefObject } from 'react'
+import { COURT_PAD_X } from '@/lib/court-layout'
 
 const LOGICAL_WIDTH = 800
 const LOGICAL_HEIGHT = 600
@@ -16,6 +17,12 @@ function viewportBottom(): number {
 
 function viewportWidth(): number {
   return window.visualViewport?.width ?? window.innerWidth
+}
+
+/** Largeur des noms = zone utile CRT (pas le rectangle canvas complet). */
+function playersWidthPx(frameW: number) {
+  const inner = (LOGICAL_WIDTH - 2 * COURT_PAD_X) / LOGICAL_WIDTH
+  return `${Math.max(1, Math.floor(frameW * inner))}px`
 }
 
 /**
@@ -42,16 +49,25 @@ export function useFitCanvas(
     let lastWinW = 0
     let lastWinH = 0
 
+    const syncPlayers = (frameW: number) => {
+      const players = playersRef?.current
+      if (!players) {
+        return
+      }
+      const w = playersWidthPx(frameW)
+      if (players.style.width !== w) {
+        players.style.width = w
+      }
+      players.style.maxWidth = '100%'
+    }
+
     const applySize = (nextW: number, nextH: number) => {
       const nextWpx = `${nextW}px`
       const nextHpx = `${nextH}px`
       const frame = canvas.closest('.crt-frame') as HTMLElement | null
 
       if (lastW === nextW && lastH === nextH) {
-        const players = playersRef?.current
-        if (players && players.style.width !== nextWpx) {
-          players.style.width = nextWpx
-        }
+        syncPlayers(nextW)
         return
       }
 
@@ -63,11 +79,7 @@ export function useFitCanvas(
         frame.style.width = nextWpx
         frame.style.height = nextHpx
       }
-      const players = playersRef?.current
-      if (players) {
-        players.style.width = nextWpx
-        players.style.maxWidth = '100%'
-      }
+      syncPlayers(nextW)
     }
 
     const fit = () => {
