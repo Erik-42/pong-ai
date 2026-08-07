@@ -59,6 +59,9 @@ npm run dev
 
 Puis ouvrir [http://localhost:3000](http://localhost:3000) (ou le port choisi, ex. `3001`).
 
+- `/` — page d’accueil marketing (landing)
+- `/play` — menu de jeu (ancien accueil)
+
 ### Tests
 
 ```bash

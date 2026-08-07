@@ -1,10 +1,5 @@
-import GameSelector from '@/components/GameSelector/GameSelector'
+import LandingPage from '@/components/LandingPage/LandingPage'
 
 export default function Home() {
-  return (
-    <main>
-      <GameSelector />
-    </main>
-  )
+  return <LandingPage />
 }
-

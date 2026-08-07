@@ -398,7 +398,10 @@ export default function PongGame({
     }
     let last = { up: false, down: false, paddleY: null as number | null }
     let lastSentAt = 0
-    const SYNC_MS = 16
+    let inFlight = false
+    let pending = false
+    /** ~30 Hz max — assez pour le paddle, évite la saturation navigateur. */
+    const SYNC_MS = 33
 
     const flush = () => {
       if (isPausedRef.current) {
@@ -412,14 +415,22 @@ export default function PongGame({
       const paddleY = smootherRef.current.getHumanY()
       const yChanged =
         paddleY !== null &&
-        (last.paddleY === null || Math.abs(paddleY - last.paddleY) >= 0.2)
+        (last.paddleY === null || Math.abs(paddleY - last.paddleY) >= 0.5)
       const changed = up !== last.up || down !== last.down || yChanged
       const dueSync = Date.now() - lastSentAt >= SYNC_MS
       if (!changed && !dueSync) {
+        pending = false
         return
       }
+      if (inFlight) {
+        pending = true
+        return
+      }
+
       last = { up, down, paddleY }
       lastSentAt = Date.now()
+      pending = false
+      inFlight = true
       void fetch(`/api/games/${gameId}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
@@ -430,13 +441,27 @@ export default function PongGame({
           down,
           ...(paddleY !== null ? { paddleY } : {}),
         }),
-      }).catch(() => {
-        /* sync best-effort — ne pas injecter la réponse dans liveRef
-           (updatedAt sans mouvement de balle = saccades). */
       })
+        .catch(() => {
+          /* sync best-effort — ne pas injecter la réponse dans liveRef
+             (updatedAt sans mouvement de balle = saccades). */
+        })
+        .finally(() => {
+          inFlight = false
+          if (pending) {
+            pending = false
+            flush()
+          }
+        })
     }
 
-    const onKey = () => flush()
+    const onKey = () => {
+      pending = true
+      // Laisser l’autre handler mettre à jour keysRef avant lecture.
+      window.requestAnimationFrame(() => {
+        flush()
+      })
+    }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
     const id = window.setInterval(flush, SYNC_MS)

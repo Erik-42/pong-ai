@@ -5,7 +5,8 @@ import SiteFooter from '@/components/SiteFooter/SiteFooter'
 
 export const metadata: Metadata = {
   title: 'Pong AI',
-  description: 'Jeu de pong controler par des IA pour les challenger',
+  description:
+    'Pong multijoueur dans le navigateur — humains vs IA, interface rétro.',
 }
 
 const themeBootScript = `

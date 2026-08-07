@@ -64,6 +64,18 @@ body {
   overflow: auto;
 }
 
+.app-shell__main:has(.landing-page) {
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.app-shell__main:has(.landing-page) > .landing-page,
+.app-shell__main:has(.landing-page) > main.landing-page {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
 .app-shell__main:has(.pong-game),
 .app-shell__main:has(.game-selector--game) {
   overflow: hidden;

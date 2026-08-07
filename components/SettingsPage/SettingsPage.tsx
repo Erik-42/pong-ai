@@ -74,7 +74,7 @@ export default function SettingsPage() {
         </section>
 
         <div className="settings-page__actions">
-          <Link className="settings-page__back" href="/">
+          <Link className="settings-page__back" href="/play">
             Retour au menu
           </Link>
         </div>

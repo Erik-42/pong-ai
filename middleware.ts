@@ -3,8 +3,8 @@ import { NextResponse } from 'next/server'
 
 /**
  * Middleware léger :
- * - `/` reste public (démo)
- * - utilisateurs connectés renvoyés hors `/login` et `/register`
+ * - `/` (landing) et `/play` restent publics
+ * - utilisateurs connectés renvoyés hors `/login` et `/register` vers `/play`
  * L’auth stricte des modes de jeu reste côté API + UI.
  */
 export default withAuth(
@@ -12,7 +12,7 @@ export default withAuth(
     const { pathname } = req.nextUrl
     const isAuthPage = pathname === '/login' || pathname === '/register'
     if (isAuthPage && req.nextauth.token) {
-      return NextResponse.redirect(new URL('/', req.url))
+      return NextResponse.redirect(new URL('/play', req.url))
     }
     return NextResponse.next()
   },
