@@ -1,4 +1,5 @@
 import { PONG_PACE } from '@/lib/game-pace'
+import { COURT_PAD_X } from '@/lib/court-layout'
 import { getAIMove } from '@/lib/server/ai/registry'
 import {
   isMatchCountdownPending,
@@ -163,7 +164,7 @@ export class GameEngine {
       }
 
       const paddle = state.paddles[side]
-      const targetX = side === 'left' ? 12 : state.width - 12
+      const targetX = side === 'left' ? COURT_PAD_X : state.width - COURT_PAD_X
       const direction = getAIMove(config.aiType, {
         ball: state.ball,
         paddle,
@@ -235,7 +236,8 @@ export class GameEngine {
     _prevPaddleY: number
   ) {
     const paddle = state.paddles[side]
-    const paddleLeft = side === 'left' ? 12 : state.width - 12 - paddle.width
+    const paddleLeft =
+      side === 'left' ? COURT_PAD_X : state.width - COURT_PAD_X - paddle.width
     const paddleRight = paddleLeft + paddle.width
     const hitLeft = paddleLeft - PADDLE_HIT_X_MARGIN
     const hitRight = paddleRight + PADDLE_HIT_X_MARGIN
@@ -439,7 +441,8 @@ export class GameEngine {
   ) {
     const paddle = state.paddles[side]
     const ball = state.ball
-    const paddleLeft = side === 'left' ? 12 : state.width - 12 - paddle.width
+    const paddleLeft =
+      side === 'left' ? COURT_PAD_X : state.width - COURT_PAD_X - paddle.width
     const paddleRight = paddleLeft + paddle.width
 
     if (requirePastGoalLine) {

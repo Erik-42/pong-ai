@@ -4,7 +4,7 @@ export interface AIMoveContext {
   ball: BallState
   paddle: PaddleState
   canvasHeight: number
-  /** X cible de la raquette (12 à gauche, width-12 à droite). */
+  /** X cible de la raquette (COURT_PAD_X à gauche, width-COURT_PAD_X à droite). */
   targetX: number
 }
 

@@ -7,6 +7,7 @@ import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch-PongGame'
 import MatchStatus from '@/components/MatchStatus/MatchStatus'
 import MatchPlayers from '@/components/MatchPlayers/MatchPlayers'
+import CrtFrame from '@/components/CrtFrame/CrtFrame'
 import { useFitCanvas } from '@/components/PongGame/useFitCanvas-PongGame'
 import { drawSquareScore } from '@/components/PongGame/drawSquareScore-PongGame'
 import { usePlayingShell } from '@/components/PongGame/usePlayingShell-PongGame'
@@ -41,8 +42,14 @@ import {
   drawGoalFlash,
   drawHaloRect,
   drawSquareBall,
+  resetBallTrail,
   type GoalFlash,
 } from '@/components/PongGame/drawCourt-PongGame'
+import {
+  COURT_LINE_GAP,
+  COURT_PAD_X,
+  COURT_SCORE_TOP,
+} from '@/lib/court-layout'
 
 interface PongGameProps {
   /** Toujours fourni : la physique locale sans gameId a été retirée. */
@@ -103,10 +110,10 @@ function drawServerFrame(
   ctx.fillStyle = '#000'
   ctx.fillRect(0, 0, w, h)
 
-  drawCenterDivider(ctx, w, h)
+  drawCenterDivider(ctx, w, h, COURT_LINE_GAP)
 
-  const leftX = 12
-  const rightX = live.width - 12 - live.paddles.right.width
+  const leftX = COURT_PAD_X
+  const rightX = live.width - COURT_PAD_X - live.paddles.right.width
 
   drawHaloRect(
     ctx,
@@ -134,8 +141,8 @@ function drawServerFrame(
 
   drawGoalFlash(ctx, w, h, goalFlash, Date.now())
 
-  drawSquareScore(ctx, live.score.left, w * 0.28, 16, 10, 0, true)
-  drawSquareScore(ctx, live.score.right, w * 0.72, 16, 10, 0, true)
+  drawSquareScore(ctx, live.score.left, w * 0.28, COURT_SCORE_TOP, 10, 0, true)
+  drawSquareScore(ctx, live.score.right, w * 0.72, COURT_SCORE_TOP, 10, 0, true)
 
   if (live.status === 'waiting') {
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
@@ -546,6 +553,7 @@ export default function PongGame({
     particlesRef.current = []
     goalFlashRef.current = null
     pausedFrameRef.current = null
+    resetBallTrail()
     smootherRef.current.reset()
     setIsPaused(false)
   }, [gameId])
@@ -734,12 +742,14 @@ export default function PongGame({
           />
         </div>
         <div ref={boardRef} className="pong-game__board">
-          <canvas
-            ref={canvasRef}
-            className="pong-game__canvas"
-            width={800}
-            height={600}
-          />
+          <CrtFrame className="pong-game__crt">
+            <canvas
+              ref={canvasRef}
+              className="pong-game__canvas"
+              width={800}
+              height={600}
+            />
+          </CrtFrame>
         </div>
       </div>
     </div>

@@ -127,8 +127,8 @@ export function drawSquareScore(
   ctx.fillStyle = '#fff'
   if (glow) {
     ctx.save()
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.55)'
-    ctx.shadowBlur = 12
+    ctx.shadowColor = 'rgba(255, 255, 255, 0.75)'
+    ctx.shadowBlur = 16
     for (const ch of text) {
       drawDigit(ctx, ch, x, y, cell, gap)
       x += digitW + spacing

@@ -218,26 +218,24 @@
   align-items: center;
   justify-content: center;
   width: 100%;
+  height: 100%;
   max-width: 100%;
   min-height: 0;
   min-width: 0;
   overflow: hidden;
   justify-self: stretch;
+  /* La taille du board ne dépend plus du canvas (évite le shrink). */
+  contain: layout;
+}
+
+.pong-game__crt {
+  flex: 0 0 auto;
 }
 
 .pong-game__canvas {
   display: block;
   box-sizing: border-box;
-  border: 2px solid var(--color-line);
-  background-color: var(--color-bg);
-  border-radius: var(--radius-sm);
-  /* Fallback CSS ; useFitCanvas écrase width/height en inline */
-  width: min(100%, 800px);
-  height: auto;
-  aspect-ratio: 4 / 3;
-  max-width: 100%;
-  max-height: 100%;
-  flex-shrink: 1;
+  background-color: #000;
 }
 
 @media (max-width: 480px) {

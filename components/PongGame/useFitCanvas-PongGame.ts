@@ -4,7 +4,7 @@ import { useEffect, type RefObject } from 'react'
 
 const LOGICAL_WIDTH = 800
 const LOGICAL_HEIGHT = 600
-const EDGE_PAD = 4
+const EDGE_PAD = 8
 
 function viewportBottom(): number {
   const vv = window.visualViewport
@@ -19,8 +19,8 @@ function viewportWidth(): number {
 }
 
 /**
- * Dimensionne le canvas (4:3) pour qu’il tienne dans le board,
- * et aligne la barre des joueurs sur la largeur du canvas.
+ * Dimensionne le cadre CRT / canvas en 4:3 dans l’espace restant sous la barre joueurs.
+ * Ne s’appuie PAS sur la hauteur du board (sinon boucle ResizeObserver → disparition).
  */
 export function useFitCanvas(
   rootRef: RefObject<HTMLElement | null>,
@@ -37,33 +37,17 @@ export function useFitCanvas(
     }
 
     let raf = 0
-    let applying = false
+    let lastW = 0
+    let lastH = 0
+    let lastWinW = 0
+    let lastWinH = 0
 
-    const fit = () => {
-      if (applying) {
-        return
-      }
-
-      const rect = board.getBoundingClientRect()
-      const fromBoard = Math.max(0, rect.height)
-      const fromViewport = Math.max(0, viewportBottom() - rect.top - EDGE_PAD)
-      const availH = Math.max(1, Math.min(fromBoard || fromViewport, fromViewport))
-      const availW = Math.max(
-        1,
-        Math.min(
-          rect.width || viewportWidth(),
-          viewportWidth() - EDGE_PAD * 2,
-          root?.getBoundingClientRect().width ?? viewportWidth()
-        ) - EDGE_PAD
-      )
-
-      const scale = Math.min(availW / LOGICAL_WIDTH, availH / LOGICAL_HEIGHT, 1)
-      const nextW = Math.max(1, Math.floor(LOGICAL_WIDTH * scale))
-      const nextH = Math.max(1, Math.floor(LOGICAL_HEIGHT * scale))
+    const applySize = (nextW: number, nextH: number) => {
       const nextWpx = `${nextW}px`
       const nextHpx = `${nextH}px`
+      const frame = canvas.closest('.crt-frame') as HTMLElement | null
 
-      if (canvas.style.width === nextWpx && canvas.style.height === nextHpx) {
+      if (lastW === nextW && lastH === nextH) {
         const players = playersRef?.current
         if (players && players.style.width !== nextWpx) {
           players.style.width = nextWpx
@@ -71,19 +55,49 @@ export function useFitCanvas(
         return
       }
 
-      applying = true
+      lastW = nextW
+      lastH = nextH
       canvas.style.width = nextWpx
       canvas.style.height = nextHpx
+      if (frame) {
+        frame.style.width = nextWpx
+        frame.style.height = nextHpx
+      }
       const players = playersRef?.current
       if (players) {
         players.style.width = nextWpx
         players.style.maxWidth = '100%'
       }
-      // Laisse le layout se stabiliser avant d’accepter un nouveau fit
-      // (évite la boucle ResizeObserver → shrink).
-      requestAnimationFrame(() => {
-        applying = false
-      })
+    }
+
+    const fit = () => {
+      const winW = viewportWidth()
+      const winH = window.innerHeight
+      const boardRect = board.getBoundingClientRect()
+      const rootW = root?.clientWidth ?? winW
+
+      // Largeur : conteneur, pas le contenu canvas.
+      const availW = Math.max(
+        1,
+        Math.min(boardRect.width || rootW, rootW, winW) - EDGE_PAD
+      )
+      // Hauteur : espace viewport sous le haut du board — indépendant du canvas.
+      const availH = Math.max(1, viewportBottom() - boardRect.top - EDGE_PAD)
+
+      const scale = Math.min(availW / LOGICAL_WIDTH, availH / LOGICAL_HEIGHT, 1)
+      let nextW = Math.max(1, Math.floor(LOGICAL_WIDTH * scale))
+      let nextH = Math.max(1, Math.floor(LOGICAL_HEIGHT * scale))
+
+      // Ne réduire que si la fenêtre a vraiment rétréci (pas un feedback layout).
+      const winShrunk = winW < lastWinW - 2 || winH < lastWinH - 2
+      if (lastW > 0 && nextW < lastW && !winShrunk) {
+        nextW = lastW
+        nextH = lastH
+      }
+
+      lastWinW = winW
+      lastWinH = winH
+      applySize(nextW, nextH)
     }
 
     const scheduleFit = () => {
@@ -91,19 +105,17 @@ export function useFitCanvas(
       raf = requestAnimationFrame(fit)
     }
 
-    const observer = new ResizeObserver(scheduleFit)
-    observer.observe(board)
-    if (root) observer.observe(root)
+    // Pas de ResizeObserver sur le board : il se redéclenche quand on change le canvas.
     window.addEventListener('resize', scheduleFit)
     document.addEventListener('fullscreenchange', scheduleFit)
     window.visualViewport?.addEventListener('resize', scheduleFit)
     window.visualViewport?.addEventListener('scroll', scheduleFit)
+
     scheduleFit()
     const t1 = window.setTimeout(scheduleFit, 50)
-    const t2 = window.setTimeout(scheduleFit, 300)
+    const t2 = window.setTimeout(scheduleFit, 250)
 
     return () => {
-      observer.disconnect()
       cancelAnimationFrame(raf)
       window.clearTimeout(t1)
       window.clearTimeout(t2)

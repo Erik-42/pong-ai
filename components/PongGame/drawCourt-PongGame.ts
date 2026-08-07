@@ -2,7 +2,7 @@
  * Éléments de terrain canvas style CRT (ligne centrale, halo, balle carrée).
  */
 
-const HALO_COLOR = 'rgba(255, 255, 255, 0.55)'
+const HALO_COLOR = 'rgba(255, 255, 255, 0.7)'
 
 /** Rectangle blanc avec léger halo phosphorescent. */
 export function drawHaloRect(
@@ -31,13 +31,16 @@ export function drawCenterDivider(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
-  edgeGap = 28,
+  edgeGap = 64,
   dash = 6,
   gap = 8
 ) {
   const x = Math.floor(width / 2 - dash / 2)
   const top = edgeGap
   const bottom = height - edgeGap
+  if (bottom <= top + dash) {
+    return
+  }
   ctx.save()
   ctx.shadowColor = HALO_COLOR
   ctx.shadowBlur = 6
@@ -52,7 +55,9 @@ export function drawCenterDivider(
   ctx.restore()
 }
 
-/** Balle carrée centrée sur (cx, cy), côté ≈ 2 * radius. */
+/** Balle carrée centrée sur (cx, cy), avec traînée CRT comme sur le hero. */
+const ballTrail: Array<{ x: number; y: number }> = []
+
 export function drawSquareBall(
   ctx: CanvasRenderingContext2D,
   cx: number,
@@ -60,9 +65,34 @@ export function drawSquareBall(
   radius: number
 ) {
   const size = Math.max(4, Math.round(radius * 2))
+  const last = ballTrail[0]
+  if (!last || Math.hypot(last.x - cx, last.y - cy) > 0.4) {
+    ballTrail.unshift({ x: cx, y: cy })
+    if (ballTrail.length > 5) {
+      ballTrail.length = 5
+    }
+  }
+
+  for (let i = ballTrail.length - 1; i >= 1; i -= 1) {
+    const t = ballTrail[i]
+    const alpha = 0.12 + (1 - i / ballTrail.length) * 0.22
+    const s = Math.max(3, Math.round(size * (0.55 + (1 - i / ballTrail.length) * 0.35)))
+    ctx.save()
+    ctx.globalAlpha = alpha
+    ctx.fillStyle = '#fff'
+    ctx.shadowColor = HALO_COLOR
+    ctx.shadowBlur = 6
+    ctx.fillRect(Math.round(t.x - s / 2), Math.round(t.y - s / 2), s, s)
+    ctx.restore()
+  }
+
   const x = Math.round(cx - size / 2)
   const y = Math.round(cy - size / 2)
   drawHaloRect(ctx, x, y, size, size, 8)
+}
+
+export function resetBallTrail() {
+  ballTrail.length = 0
 }
 
 export type GoalFlash = {
