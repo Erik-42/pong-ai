@@ -38,6 +38,19 @@
   gap: 0.35rem;
   justify-content: center;
   align-items: center;
+  width: 100%;
+  max-width: 100%;
+}
+
+.pong-game__header-actions > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pong-game__fullscreen-button.fullscreen-toggle {
+  padding: 0.3rem 0.65rem;
+  min-height: 34px;
+  font-size: 0.75rem;
 }
 
 .pong-game__back-button {
@@ -207,12 +220,28 @@
   border: 2px solid var(--color-line);
   background-color: var(--color-bg);
   border-radius: var(--radius-sm);
-  /* Taille d’affichage pilotée par useFitCanvas */
-  width: 800px;
-  height: 600px;
-  max-width: none;
-  max-height: none;
-  flex-shrink: 0;
+  /* Fallback CSS ; useFitCanvas écrase width/height en inline */
+  width: min(100%, 800px);
+  height: auto;
+  aspect-ratio: 4 / 3;
+  max-width: 100%;
+  max-height: 100%;
+  flex-shrink: 1;
+}
+
+@media (max-width: 480px) {
+  .pong-game {
+    padding: 0.25rem 0.4rem;
+  }
+
+  .pong-game__back-button,
+  .pong-game__replay-button,
+  .pong-game__sfx-button,
+  .pong-game__fullscreen-button.fullscreen-toggle {
+    padding: 0.25rem 0.45rem;
+    min-height: 32px;
+    font-size: 0.7rem;
+  }
 }
 
 @media (max-height: 820px) {

@@ -3,7 +3,10 @@
   justify-content: center;
   align-items: flex-start;
   min-height: 100%;
-  padding: 2rem 1rem 3rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 2rem) 1rem 3rem;
   background-color: var(--color-bg);
   box-sizing: border-box;
 }
@@ -11,24 +14,27 @@
 .lobby__container {
   width: 100%;
   max-width: 36rem;
+  min-width: 0;
   text-align: center;
 }
 
 .lobby__title {
   font-family: var(--font-press-start), 'Press Start 2P', monospace;
-  font-size: clamp(1.25rem, 4vw, 2rem);
-  line-height: 1.35;
+  font-size: clamp(1rem, 4vw, 2rem);
+  line-height: 1.45;
   margin-bottom: 0.75rem;
   color: var(--color-text-main);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
 }
 
 .lobby__hint {
   margin: 0 0 1.5rem;
   color: var(--color-text-muted);
-  font-size: 1rem;
+  font-size: clamp(0.9rem, 2.8vw, 1rem);
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .lobby__error {
@@ -49,6 +55,9 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   text-align: left;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .lobby__share-label {
@@ -73,6 +82,8 @@
   gap: 0.75rem;
   justify-content: center;
   margin-bottom: 1.75rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .lobby__button {
@@ -81,7 +92,10 @@
   justify-content: center;
   padding: 0.75rem 1.25rem;
   min-height: 44px;
-  font-size: 0.9rem;
+  min-width: 0;
+  flex: 1 1 auto;
+  max-width: 100%;
+  font-size: clamp(0.75rem, 2.5vw, 0.9rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -90,6 +104,8 @@
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   cursor: pointer;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   transition:
     background-color 0.2s ease,
     color 0.2s ease,
@@ -134,7 +150,9 @@
   border-radius: var(--radius-sm);
   color: var(--color-accent);
   font-family: var(--font-terminal), var(--font-vt323), monospace;
-  font-size: 1.15rem;
+  font-size: clamp(0.95rem, 3vw, 1.15rem);
+  overflow-wrap: anywhere;
+  box-sizing: border-box;
 }
 
 .lobby__button--small {
@@ -166,12 +184,15 @@
 .lobby__input {
   flex: 1 1 12rem;
   min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
   padding: 0.5rem 0.75rem;
   font-size: 1rem;
   background-color: var(--color-surface);
   color: var(--color-text-main);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
+  box-sizing: border-box;
 }
 
 .lobby__input:focus-visible {
@@ -185,14 +206,19 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   padding: 1rem;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 .lobby__subtitle {
   margin: 0 0 0.85rem;
   font-family: var(--font-press-start), 'Press Start 2P', monospace;
-  font-size: 0.75rem;
+  font-size: clamp(0.55rem, 2.5vw, 0.75rem);
   letter-spacing: 0.06em;
   color: var(--color-brand-neon);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .lobby__empty {
@@ -235,11 +261,13 @@
 .lobby__item-host {
   font-weight: 600;
   color: var(--color-text-main);
+  overflow-wrap: anywhere;
 }
 
 .lobby__item-meta {
   font-size: 0.85rem;
   color: var(--color-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .lobby__item-id {

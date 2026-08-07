@@ -62,11 +62,37 @@ export function useLiveMatch(gameId: string | null) {
 
     const commitMatch = (next: MatchRuntimeState) => {
       const prev = liveRef.current
-      // Ignorer un snapshot plus vieux que celui déjà affiché.
+      // Ignorer un snapshot plus vieux.
       if (prev && next.updatedAt < prev.updatedAt) {
         return
       }
-      liveRef.current = next
+      // Input-only : updatedAt avance sans bouger la balle — ne pas
+      // écraser un snapshot plus riche (évite de casser l’extrapolation).
+      if (
+        prev &&
+        next.updatedAt >= prev.updatedAt &&
+        next.ball.x === prev.ball.x &&
+        next.ball.y === prev.ball.y &&
+        next.ball.vx === prev.ball.vx &&
+        next.ball.vy === prev.ball.vy &&
+        next.score.left === prev.score.left &&
+        next.score.right === prev.score.right
+      ) {
+        // Garder la balle / updatedAt d’affichage ; fusionner seulement les raquettes.
+        liveRef.current = {
+          ...prev,
+          paddles: next.paddles,
+          inputs: next.inputs,
+          left: next.left,
+          right: next.right,
+          status: next.status,
+          prepReady: next.prepReady,
+          startsAt: next.startsAt,
+          countdownRemainingMs: next.countdownRemainingMs,
+        }
+      } else {
+        liveRef.current = next
+      }
       const sig = uiSignature(next)
       if (sig !== lastUiSig.current) {
         lastUiSig.current = sig

@@ -5,25 +5,32 @@
   border-radius: var(--radius-sm);
   background: var(--color-surface);
   text-align: left;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .side-picker__legend {
   padding: 0 0.35rem;
   font-family: var(--font-vt323), ui-monospace, monospace;
-  font-size: 1.15rem;
+  font-size: clamp(1rem, 3.5vw, 1.15rem);
   letter-spacing: 0.04em;
   color: var(--color-brand-neon);
+  overflow-wrap: anywhere;
 }
 
 .side-picker__options {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.65rem;
+  min-width: 0;
 }
 
 .side-picker__option {
   display: block;
   cursor: pointer;
+  min-width: 0;
 }
 
 .side-picker__input {
@@ -39,10 +46,12 @@
   gap: 0.25rem;
   padding: 0.75rem 0.5rem;
   min-height: 44px;
+  min-width: 0;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-sm);
   background: var(--color-bg);
   color: var(--color-text-main);
+  text-align: center;
   transition:
     border-color 0.15s ease,
     color 0.15s ease,
@@ -61,16 +70,18 @@
 }
 
 .side-picker__title {
-  font-size: 0.9rem;
+  font-size: clamp(0.75rem, 3vw, 0.9rem);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
+  overflow-wrap: anywhere;
 }
 
 .side-picker__hint {
   font-family: var(--font-vt323), ui-monospace, monospace;
-  font-size: 1rem;
+  font-size: clamp(0.85rem, 3vw, 1rem);
   color: var(--color-text-muted);
+  overflow-wrap: anywhere;
 }
 
 .side-picker__input:checked + .side-picker__card .side-picker__hint {
@@ -80,4 +91,10 @@
 .side-picker:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+@media (max-width: 320px) {
+  .side-picker__options {
+    grid-template-columns: 1fr;
+  }
 }

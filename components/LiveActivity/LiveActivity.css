@@ -1,6 +1,6 @@
 .live-activity {
   width: 100%;
-  max-width: 22rem;
+  max-width: 100%;
   max-height: min(24rem, calc(100dvh - 11rem));
   padding: 0.75rem;
   border: 1px solid var(--color-line);
@@ -9,15 +9,18 @@
   text-align: left;
   box-sizing: border-box;
   overflow: auto;
+  min-width: 0;
 }
 
 .live-activity__title {
   margin: 0 0 1rem;
   font-family: var(--font-press-start), 'Press Start 2P', monospace;
-  font-size: 0.75rem;
+  font-size: clamp(0.55rem, 2.8vw, 0.75rem);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--color-brand-neon);
+  overflow-wrap: anywhere;
+  line-height: 1.45;
 }
 
 .live-activity__section {
@@ -87,6 +90,9 @@
   font-family: var(--font-vt323), ui-monospace, monospace;
   font-size: 1.1rem;
   color: var(--color-text-main);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .live-activity__dot {

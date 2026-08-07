@@ -73,9 +73,15 @@ describe('GameEngine', () => {
     state.paddles.left.y = 400
     state.ball.x = -1
     state.ball.vx = -PONG_PACE.ballInitialVx
-    engine.tick(state)
+    // Humain : fenêtre de grâce (~8 ticks) avant validation du but
+    for (let i = 0; i < 10; i++) {
+      engine.tick(state)
+      if (state.score.right === 1) {
+        break
+      }
+    }
     expect(state.score.right).toBe(1)
-    expect(state.ball.x).toBe(400)
+    expect(state.ball.x).toBe(state.width / 2)
   })
 
   it('termine la partie au score max', () => {
@@ -185,6 +191,27 @@ describe('GameEngine', () => {
     expect(state.score.right).toBe(0)
     expect(state.ball.vx).toBeGreaterThan(0)
     expect(state.paddles.left.y).toBe(260)
+  })
+
+  it('sauve pendant la fenêtre de grâce après un but fantôme', () => {
+    const state = makePlayingMatch(engine)
+    state.paddles.left.y = 50
+    state.ball.x = -2
+    state.ball.y = 300
+    state.ball.vx = -PONG_PACE.ballInitialVx
+    state.ball.vy = 0
+    // Arme la grâce (paddle trop loin pour late-save immédiat)
+    engine.tick(state)
+    expect(state.score.right).toBe(0)
+    // paddleY arrive ensuite
+    engine.applyInput(state, 'left', {
+      up: false,
+      down: false,
+      paddleY: 260,
+    })
+    expect(state.score.right).toBe(0)
+    expect(state.ball.vx).toBeGreaterThan(0)
+    expect(state.ball.x).toBeGreaterThan(0)
   })
 
   it('ignore les inputs si la partie est finished', () => {

@@ -13,13 +13,15 @@
 
 .score-list__item {
   display: grid;
-  grid-template-columns: auto 1fr auto;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 0.65rem;
   align-items: baseline;
   padding: 0.55rem 0.65rem;
   border: 1px solid color-mix(in srgb, var(--color-line) 35%, transparent);
   border-radius: var(--radius-sm);
   background: var(--color-bg);
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .score-list--plain .score-list__item {

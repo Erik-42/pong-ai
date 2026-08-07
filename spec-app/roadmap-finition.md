@@ -1,8 +1,8 @@
 # Roadmap de finition — Pong AI
 
 **Objectif** : livrer un produit jouable de bout en bout en production sur `https://pong-ai.basillecorp.dev`  
-**État actuel** : Phases 0–7 livrées. Phase 6 validée (DNS VPS + smoke HTTPS OK, 6 août 2026).  
-**Dernière mise à jour** : 6 août 2026
+**État actuel** : Phases 0–7 livrées. Phase 6 validée (DNS VPS + smoke HTTPS OK, 6 août 2026). Phase 8 = backlog évolutions.  
+**Dernière mise à jour** : 7 août 2026
 
 ---
 
@@ -30,8 +30,10 @@ Un utilisateur peut :
 | **5** | Qualité (tests) ✅ | Moyenne | 1–2 j | Phases 0–1 |
 | **6** | Déploiement production ✅ | Haute | 1–2 j | Phases 0–5 |
 | **7** | Polish optionnel ✅ | Basse | backlog | Après MVP |
+| **8** | Évolutions post-MVP | Backlog | à prioriser | Après phase 7 |
 
-**Total MVP livrable (phases 0→6)** : environ **7–12 jours** de travail concentré.
+**Total MVP livrable (phases 0→6)** : environ **7–12 jours** de travail concentré.  
+**Post-MVP (phase 8)** : idées produit à prioriser (i18n, spectateurs, séries, tournois, IA LLM, streaming).
 
 ---
 
@@ -179,15 +181,43 @@ Le backend sait déjà `join` un siège libre ; il manque le parcours UI + valid
 
 ---
 
+## Phase 8 — Évolutions post-MVP *(backlog)*
+
+Idées produit au-delà du MVP livré. À prioriser au cas par cas (pas d’ordre figé).
+
+### IA & contenu
+- [ ] Brancher des IA externes (LLM / agents) : ChatGPT, Gemini, DeepSeek, etc. (API + personas / niveaux, quotas, coûts)
+- [ ] Version anglaise de l’interface (i18n FR/EN, sélecteur de langue, pages légales traduites)
+
+### Spectateurs & défis
+- [ ] Regarder les parties des autres (mode spectateur live, liste des matchs en cours)
+- [ ] Défier / prendre le vainqueur d’une partie (file « roi de la colline » : le gagnant reste, le suivant prend sa place)
+- [ ] Demander la revanche à son adversaire (invite post-match acceptée / refusée)
+
+### Formats compétitifs
+- [ ] Séries en trois matchs (best-of-3 : score de série, pause entre matchs, vainqueur de série)
+- [ ] Organiser des tournois (brackets, inscription, progression, podium)
+
+### Streaming
+- [ ] Diffuser sur Twitch et d’autres plateformes de streaming (overlay / intégration OBS, clés API, branding match)
+
+### Définition de terminé (par item)
+Chaque case cochée doit avoir : parcours UI jouable, API / persistance si besoin, et smoke manuel documenté.
+
+---
+
 ## Ordre d’exécution recommandé
 
 ```text
 0 Sync fix  →  1 PvP lobby  →  2 UX résultat  →  3 Sécu/clean
                                         ↘
-                              4 Persist  →  5 Tests  →  6 Prod
+                              4 Persist  →  5 Tests  →  6 Prod  →  7 Polish
+                                                                    ↓
+                                                              8 Évolutions
 ```
 
-Ne pas démarrer le polish (phase 7) avant la phase 6.
+Ne pas démarrer le polish (phase 7) avant la phase 6.  
+La phase 8 est optionnelle et se découpe en tickets indépendants.
 
 ---
 
@@ -198,7 +228,7 @@ Ne pas démarrer le polish (phase 7) avant la phase 6.
 | Pusher mal configuré en prod | PvP cassé | Polling fallback toujours actif |
 | Store match en mémoire + multi-instances | États divergents | 1 process Node en MVP, ou Redis plus tard |
 | Doc `docs/` hors sujet (Easy-Novels) | Confusion déploiement | Nouveau runbook dédié pong-ai |
-| Roadmap historique (`roadmap.md`) obsolète | Mauvaises priorités | Ce fichier = source de vérité finition |
+| Roadmap historique (`roadmap.md`) obsolète | Mauvaises priorités | Ce fichier = source de vérité finition + phase 8 |
 
 **Décision MVP** : rester sur **Pusher + polling fallback**, un seul process Node, Postgres externe. Pas de Socket.io.
 

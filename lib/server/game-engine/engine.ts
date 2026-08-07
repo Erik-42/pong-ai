@@ -13,17 +13,28 @@ import type {
 /** Marge Y collision (latence input + coins). */
 const PADDLE_HIT_Y_MARGIN = 32
 /** Marge Y encore plus large pour un sauvetage tardif (input en retard). */
-const PADDLE_LATE_SAVE_Y_MARGIN = 48
+const PADDLE_LATE_SAVE_Y_MARGIN = 52
 /** Marge X supplémentaire (évite le tunnelling sur la largeur). */
 const PADDLE_HIT_X_MARGIN = 6
 /** |vy| max après un rebond. */
 const MAX_BALL_VY = 5.5
 /** Distance max derrière/devant la raquette pour un sauvetage à l’arrivée d’un input. */
-const INPUT_SAVE_X_SLACK = 56
+const INPUT_SAVE_X_SLACK = 72
+/** Ticks d’attente avant de valider un but (laisse arriver paddleY ~130 ms). */
+const GOAL_GRACE_TICKS = 8
 
 type PaddleYSnapshot = { left: number; right: number }
 
+type PendingGoal = {
+  /** Côté qui a laissé passer la balle (defend). */
+  defender: PlayerSide
+  ballY: number
+  ticksLeft: number
+}
+
 export class GameEngine {
+  /** Buts en attente de paddleY tardif (par id de match). */
+  private pendingGoals = new Map<string, PendingGoal>()
   createMatch(config: MatchConfig): MatchRuntimeState {
     const now = Date.now()
     return {
@@ -131,6 +142,15 @@ export class GameEngine {
     }
     this.updateAIMoves(state)
     this.updatePaddles(state)
+
+    // Fenêtre de grâce : ne pas avancer la balle tant qu’un but est en attente.
+    if (this.pendingGoals.has(state.id)) {
+      this.resolvePendingGoal(state)
+      state.updatedAt = Date.now()
+      refreshCountdownRemaining(state)
+      return state
+    }
+
     this.updateBall(state, prevPaddleY)
     state.updatedAt = Date.now()
     refreshCountdownRemaining(state)
@@ -286,43 +306,129 @@ export class GameEngine {
 
   private handleScore(state: MatchRuntimeState) {
     if (state.ball.x < 0) {
-      // Dernière chance : latence input — raquette un peu hors sync.
       if (this.tryLatePaddleSave(state, 'left')) {
         return
       }
-      state.score.right += 1
-      this.resetBall(state, -1)
-    } else if (state.ball.x > state.width) {
+      this.armPendingGoal(state, 'left')
+      return
+    }
+    if (state.ball.x > state.width) {
       if (this.tryLatePaddleSave(state, 'right')) {
         return
       }
+      this.armPendingGoal(state, 'right')
+    }
+  }
+
+  private armPendingGoal(state: MatchRuntimeState, defender: PlayerSide) {
+    const defenderIsHuman = state[defender].kind === 'human'
+    if (!defenderIsHuman) {
+      this.commitGoal(state, defender)
+      return
+    }
+
+    this.pendingGoals.set(state.id, {
+      defender,
+      ballY: state.ball.y,
+      ticksLeft: GOAL_GRACE_TICKS,
+    })
+    // Figé juste derrière la ligne — le client voit un court gel, pas un point immédiat.
+    if (defender === 'left') {
+      state.ball.x = -state.ball.radius
+      state.ball.vx = -Math.abs(state.ball.vx) || -PONG_PACE.ballInitialVx
+    } else {
+      state.ball.x = state.width + state.ball.radius
+      state.ball.vx = Math.abs(state.ball.vx) || PONG_PACE.ballInitialVx
+    }
+  }
+
+  private resolvePendingGoal(state: MatchRuntimeState) {
+    const pending = this.pendingGoals.get(state.id)
+    if (!pending) {
+      return
+    }
+
+    state.ball.y = pending.ballY
+    if (this.bounceIfPaddleCoversBall(
+      state,
+      pending.defender,
+      PADDLE_LATE_SAVE_Y_MARGIN,
+      true,
+      true
+    )) {
+      this.pendingGoals.delete(state.id)
+      return
+    }
+
+    pending.ticksLeft -= 1
+    if (pending.ticksLeft <= 0) {
+      this.pendingGoals.delete(state.id)
+      this.commitGoal(state, pending.defender)
+    }
+  }
+
+  private commitGoal(state: MatchRuntimeState, defender: PlayerSide) {
+    if (defender === 'left') {
+      state.score.right += 1
+      this.resetBall(state, -1)
+    } else {
       state.score.left += 1
       this.resetBall(state, 1)
     }
+    this.applyWinCheck(state)
+  }
 
+  private applyWinCheck(state: MatchRuntimeState) {
     if (state.score.left >= state.maxScore) {
       state.status = 'finished'
       state.winner = 'left'
+      this.pendingGoals.delete(state.id)
     }
     if (state.score.right >= state.maxScore) {
       state.status = 'finished'
       state.winner = 'right'
+      this.pendingGoals.delete(state.id)
     }
   }
 
   /** Sauvetage si la balle a dépassé la ligne mais chevauche encore la raquette. */
   private tryLatePaddleSave(state: MatchRuntimeState, side: PlayerSide) {
-    return this.bounceIfPaddleCoversBall(state, side, PADDLE_LATE_SAVE_Y_MARGIN, true)
+    return this.bounceIfPaddleCoversBall(
+      state,
+      side,
+      PADDLE_LATE_SAVE_Y_MARGIN,
+      true,
+      false
+    )
   }
 
   /**
-   * Quand paddleY client arrive en retard : si la balle est déjà derrière /
-   * sur la raquette en allant vers le but, on rebondit quand même.
+   * Quand paddleY client arrive en retard : sauve pendant la grâce ou
+   * si la balle est déjà derrière / sur la raquette.
    */
   private tryInputPaddleSave(state: MatchRuntimeState, side: PlayerSide) {
     if (isMatchCountdownPending(state)) {
       return false
     }
+
+    const pending = this.pendingGoals.get(state.id)
+    if (pending && pending.defender === side) {
+      state.ball.y = pending.ballY
+      if (
+        this.bounceIfPaddleCoversBall(
+          state,
+          side,
+          PADDLE_LATE_SAVE_Y_MARGIN,
+          true,
+          true
+        )
+      ) {
+        this.pendingGoals.delete(state.id)
+        return true
+      }
+      return false
+    }
+
     const paddle = state.paddles[side]
     const ball = state.ball
     const paddleLeft = side === 'left' ? 12 : state.width - 12 - paddle.width
@@ -332,7 +438,6 @@ export class GameEngine {
       if (ball.vx >= 0) {
         return false
       }
-      // Encore trop loin devant la raquette.
       if (ball.x > paddleRight + INPUT_SAVE_X_SLACK) {
         return false
       }
@@ -349,6 +454,7 @@ export class GameEngine {
       state,
       side,
       PADDLE_LATE_SAVE_Y_MARGIN,
+      false,
       false
     )
   }
@@ -357,7 +463,8 @@ export class GameEngine {
     state: MatchRuntimeState,
     side: PlayerSide,
     yMargin: number,
-    requirePastGoalLine: boolean
+    requirePastGoalLine: boolean,
+    allowZeroVx: boolean
   ) {
     const paddle = state.paddles[side]
     const ball = state.ball
@@ -381,19 +488,19 @@ export class GameEngine {
     }
 
     if (side === 'left') {
-      if (ball.vx > 0) {
+      if (ball.vx > 0 || (!allowZeroVx && ball.vx === 0)) {
         return false
       }
       ball.vx = Math.abs(
-        Math.max(Math.abs(ball.vx), PONG_PACE.ballInitialVx * 0.85)
+        Math.max(Math.abs(ball.vx) || PONG_PACE.ballInitialVx, PONG_PACE.ballInitialVx * 0.85)
       )
       ball.x = paddleRight + ball.radius + 0.5
     } else {
-      if (ball.vx < 0) {
+      if (ball.vx < 0 || (!allowZeroVx && ball.vx === 0)) {
         return false
       }
       ball.vx = -Math.abs(
-        Math.max(Math.abs(ball.vx), PONG_PACE.ballInitialVx * 0.85)
+        Math.max(Math.abs(ball.vx) || PONG_PACE.ballInitialVx, PONG_PACE.ballInitialVx * 0.85)
       )
       ball.x = paddleLeft - ball.radius - 0.5
     }

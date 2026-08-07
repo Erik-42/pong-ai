@@ -4,6 +4,8 @@
   border-radius: var(--radius-sm);
   margin: 0;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   box-sizing: border-box;
   text-align: left;
 }
@@ -34,12 +36,14 @@
   gap: 1rem;
   width: 100%;
   min-height: 40px;
+  min-width: 0;
   padding: 0.65rem 0.85rem;
   border: none;
   background: transparent;
   color: inherit;
   cursor: pointer;
   text-align: left;
+  box-sizing: border-box;
 }
 
 .stats__toggle:hover .stats__title {
@@ -53,12 +57,14 @@
 
 .stats__title {
   font-family: var(--font-press-start), 'Press Start 2P', monospace;
-  font-size: 0.85rem;
-  line-height: 1.4;
+  font-size: clamp(0.55rem, 2.8vw, 0.85rem);
+  line-height: 1.45;
   margin: 0;
   color: var(--color-brand-neon);
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .stats__chevron {
@@ -85,20 +91,23 @@
   gap: 0.75rem;
 }
 
+.stats__name {
+  font-size: clamp(0.95rem, 3vw, 1.05rem);
+  margin-bottom: 0.5rem;
+  color: var(--color-text-main);
+  text-transform: capitalize;
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  overflow-wrap: anywhere;
+}
+
 .stats__item {
   background-color: rgba(255, 255, 255, 0.06);
   padding: 1rem;
   border-radius: var(--radius-sm);
   text-align: center;
   border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.stats__name {
-  font-size: 1.05rem;
-  margin-bottom: 0.5rem;
-  color: var(--color-text-main);
-  text-transform: capitalize;
-  font-family: var(--font-vt323), ui-monospace, monospace;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .stats__data {

@@ -3,22 +3,22 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './PongGame.css'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
-import { useLiveMatch } from '@/components/PongGame/useLiveMatch'
+import { useLiveMatch } from '@/components/PongGame/useLiveMatch-PongGame'
 import MatchStatus from '@/components/MatchStatus/MatchStatus'
 import MatchPlayers from '@/components/MatchPlayers/MatchPlayers'
-import { useFitCanvas } from '@/components/PongGame/useFitCanvas'
-import { usePlayingShell } from '@/components/PongGame/usePlayingShell'
+import { useFitCanvas } from '@/components/PongGame/useFitCanvas-PongGame'
+import { usePlayingShell } from '@/components/PongGame/usePlayingShell-PongGame'
 import FullscreenToggle from '@/components/FullscreenToggle/FullscreenToggle'
 import {
   applyKeyEvent,
   readInputForSide,
   resolveHumanSide,
-} from '@/components/PongGame/matchInput'
+} from '@/components/PongGame/matchInput-PongGame'
 import {
   createMatchFrameSmoother,
   MATCH_FRAME_HITCH_MS,
   MATCH_FRAME_TICK_MS,
-} from '@/components/PongGame/createMatchFrameSmoother'
+} from '@/components/PongGame/createMatchFrameSmoother-PongGame'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import {
   isSfxEnabled,
@@ -33,7 +33,7 @@ import {
   spawnBurst,
   stepParticles,
   type Particle,
-} from '@/components/PongGame/game-fx'
+} from '@/components/PongGame/game-fx-PongGame'
 
 interface PongGameProps {
   /** Toujours fourni : la physique locale sans gameId a été retirée. */
@@ -430,25 +430,10 @@ export default function PongGame({
           down,
           ...(paddleY !== null ? { paddleY } : {}),
         }),
+      }).catch(() => {
+        /* sync best-effort — ne pas injecter la réponse dans liveRef
+           (updatedAt sans mouvement de balle = saccades). */
       })
-        .then(async (res) => {
-          if (!res.ok) {
-            return
-          }
-          const data = (await res.json()) as { match?: MatchRuntimeState }
-          const next = data.match
-          if (!next) {
-            return
-          }
-          const prev = liveRef.current
-          if (prev && next.updatedAt < prev.updatedAt) {
-            return
-          }
-          liveRef.current = next
-        })
-        .catch(() => {
-          /* sync best-effort */
-        })
     }
 
     const onKey = () => flush()
