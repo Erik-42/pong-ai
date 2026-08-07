@@ -1,46 +1,62 @@
 .match-players {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
-  justify-content: center;
-  flex-wrap: wrap;
-  gap: 0.35rem 0.65rem;
+  column-gap: 0.45rem;
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  margin: 0 0 0.35rem;
-  padding: 0;
-  flex-shrink: 0;
+  margin: 0 0 0.25rem;
+  padding: 0 0.35rem;
   box-sizing: border-box;
 }
 
 .match-players__side {
-  flex: 1 1 0;
   min-width: 0;
+  max-width: 100%;
   font-family: var(--font-vt323), ui-monospace, monospace;
-  font-size: clamp(1rem, 3.5vw, 2.25rem);
+  font-size: clamp(0.95rem, 2.4vw, 1.55rem);
   line-height: 1.15;
   color: var(--color-text-main);
-  letter-spacing: 0.04em;
-  overflow-wrap: anywhere;
-  word-break: break-word;
-  text-align: center;
+  letter-spacing: 0.03em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.match-players__side--left {
+  text-align: left;
+  justify-self: start;
+  padding-right: 0.25rem;
+}
+
+.match-players__side--right {
+  text-align: right;
+  justify-self: end;
+  padding-left: 0.25rem;
 }
 
 .match-players__vs {
   font-family: var(--font-press-start), 'Press Start 2P', monospace;
-  font-size: clamp(0.55rem, 2.2vw, 0.85rem);
-  letter-spacing: 0.08em;
+  font-size: clamp(0.5rem, 1.8vw, 0.7rem);
+  letter-spacing: 0.06em;
   color: var(--color-brand-neon);
   text-transform: uppercase;
   flex-shrink: 0;
+  justify-self: center;
 }
 
 @media (max-width: 375px) {
+  .match-players {
+    padding: 0 0.2rem;
+    column-gap: 0.3rem;
+  }
+
   .match-players__side {
-    font-size: clamp(0.9rem, 3.2vw, 1.25rem);
+    font-size: clamp(0.85rem, 3vw, 1.15rem);
   }
 
   .match-players__vs {
-    font-size: 0.55rem;
+    font-size: 0.5rem;
   }
 }

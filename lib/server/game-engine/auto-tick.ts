@@ -45,14 +45,28 @@ export function ensureMatchTickerStarted() {
         tickMatch(m.id)
       }
     } finally {
-      const next = (globalTicker.__pongNextTickAt ?? started) + TICK_MS
-      // Trop de retard : on abandonne le rattrapage (évite le burst).
+      let next = (globalTicker.__pongNextTickAt ?? started) + TICK_MS
+      // Rattrapage borné (max 2 ticks) si léger retard ; au-delà on saute.
+      let catchUps = 0
+      while (next < Date.now() - TICK_MS && catchUps < 2) {
+        for (const m of matchStore.list()) {
+          if (m.status === 'finished') {
+            continue
+          }
+          tickMatch(m.id)
+        }
+        next += TICK_MS
+        catchUps += 1
+      }
       if (next < Date.now() - TICK_MS) {
         globalTicker.__pongNextTickAt = Date.now() + TICK_MS
       } else {
         globalTicker.__pongNextTickAt = next
       }
-      const delay = Math.max(1, (globalTicker.__pongNextTickAt ?? Date.now()) - Date.now())
+      const delay = Math.max(
+        1,
+        (globalTicker.__pongNextTickAt ?? Date.now()) - Date.now()
+      )
       globalTicker.__pongTickerTimer = setTimeout(loop, delay)
     }
   }

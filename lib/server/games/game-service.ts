@@ -253,10 +253,22 @@ export async function getGameById(
   gameId: string
 ): Promise<
   ServiceResult<{
-    game: NonNullable<Awaited<ReturnType<typeof prisma.game.findUnique>>>
+    game: Awaited<ReturnType<typeof prisma.game.findUnique>>
     liveMatch: ReturnType<typeof matchStore.get>
   }>
 > {
+  // Chemin chaud (polling canvas) : store mémoire uniquement — pas de Prisma.
+  const liveMatch = matchStore.get(gameId)
+  if (liveMatch) {
+    liveMatch.lastSpectatorAt = Date.now()
+    armMatchCountdown(liveMatch)
+    refreshCountdownRemaining(liveMatch)
+    return {
+      ok: true,
+      data: { game: null, liveMatch },
+    }
+  }
+
   const game = await prisma.game.findUnique({
     where: { id: gameId },
     include: {
@@ -270,16 +282,9 @@ export async function getGameById(
     return err(404, 'Partie introuvable.')
   }
 
-  const liveMatch = matchStore.get(gameId)
-  if (liveMatch) {
-    liveMatch.lastSpectatorAt = Date.now()
-    armMatchCountdown(liveMatch)
-    refreshCountdownRemaining(liveMatch)
-  }
-
   return {
     ok: true,
-    data: { game, liveMatch },
+    data: { game, liveMatch: null },
   }
 }
 

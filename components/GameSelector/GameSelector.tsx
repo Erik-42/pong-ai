@@ -525,7 +525,11 @@ export default function GameSelector() {
     <div className="game-selector">
       <div className="game-selector__layout">
         <header className="game-selector__header">
-          <h1 className="game-selector__title">PONG AI</h1>
+          <h1 className="game-selector__title">
+            <Link className="game-selector__title-link" href="/">
+              PONG AI
+            </Link>
+          </h1>
 
           {status !== 'authenticated' ? (
             <div className="game-selector__demo-cta">

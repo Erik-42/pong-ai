@@ -7,6 +7,7 @@ import { useLiveMatch } from '@/components/PongGame/useLiveMatch-PongGame'
 import MatchStatus from '@/components/MatchStatus/MatchStatus'
 import MatchPlayers from '@/components/MatchPlayers/MatchPlayers'
 import { useFitCanvas } from '@/components/PongGame/useFitCanvas-PongGame'
+import { drawSquareScore } from '@/components/PongGame/drawSquareScore-PongGame'
 import { usePlayingShell } from '@/components/PongGame/usePlayingShell-PongGame'
 import FullscreenToggle from '@/components/FullscreenToggle/FullscreenToggle'
 import {
@@ -117,14 +118,8 @@ function drawServerFrame(
   }
   drawParticles(ctx, particles)
 
-  ctx.font = '48px monospace'
-  ctx.textAlign = 'center'
-  ctx.fillStyle = '#fff'
-  ctx.fillText(
-    `${live.score.left}     ${live.score.right}`,
-    w / 2,
-    50
-  )
+  drawSquareScore(ctx, live.score.left, w * 0.28, 16, 9, 2)
+  drawSquareScore(ctx, live.score.right, w * 0.72, 16, 9, 2)
 
   if (live.status === 'waiting') {
     ctx.fillStyle = 'rgba(0,0,0,0.35)'
@@ -681,14 +676,19 @@ export default function PongGame({
       ) : null}
 
       <div className="pong-game__stage">
-        <MatchPlayers leftLabel={leftPlayerLabel} rightLabel={rightPlayerLabel} />
         <div ref={boardRef} className="pong-game__board">
-          <canvas
-            ref={canvasRef}
-            className="pong-game__canvas"
-            width={800}
-            height={600}
-          />
+          <div className="pong-game__playfield">
+            <MatchPlayers
+              leftLabel={leftPlayerLabel}
+              rightLabel={rightPlayerLabel}
+            />
+            <canvas
+              ref={canvasRef}
+              className="pong-game__canvas"
+              width={800}
+              height={600}
+            />
+          </div>
         </div>
       </div>
     </div>

@@ -4,8 +4,10 @@ import { readInputForSide, type MatchKeys } from '@/components/PongGame/matchInp
 
 const TICK_MS = 1000 / 60
 const MAX_FRAME_DT_MS = 32
-/** Extrapolation max (~83 ms) — comme avant le choix de côté. */
-const MAX_EXTRAPOLATE_FRAMES = 5
+/** Extrapolation max (~250 ms) — tolère les gaps de poll sans figer la balle. */
+const MAX_EXTRAPOLATE_FRAMES = 15
+/** Au-delà : reset balle (but / téléport serveur) plutôt que blend. */
+const HARD_SNAP_DIST_PX = 48
 
 export type MatchFrameSampleOpts = {
   now: number
@@ -38,11 +40,8 @@ function ballSig(b: MatchRuntimeState['ball']) {
 }
 
 /**
- * Même principe qu’avant le SidePicker (fluide) :
- * balle = position serveur + vx/vy × frames écoulées.
- *
- * On ancre l’extrapolation sur la réception d’un *vrai* changement de balle
- * (pas sur updatedAt, pollué par les inputs paddleY).
+ * Extrapolation balle ancrée sur les vrais changements de physique,
+ * avec blend doux si l’écart au serveur est petit (évite les téléports).
  */
 export function createMatchFrameSmoother(): MatchFrameSmoother {
   let latest: MatchRuntimeState | null = null
@@ -56,7 +55,6 @@ export function createMatchFrameSmoother(): MatchFrameSmoother {
   let localCountdownEndsAt: number | null = null
   let countdownEpoch: number | null = null
 
-  /** Dernière pose balle connue + horloge client à la réception. */
   let ballX = 0
   let ballY = 0
   let ballVx = 0
@@ -115,7 +113,6 @@ export function createMatchFrameSmoother(): MatchFrameSmoother {
       localCountdownEndsAt = Date.now() + MATCH_COUNTDOWN_MS
     }
 
-    // Raquettes distantes : historique pour interpolation
     if (live.updatedAt !== snapPaddleAt) {
       if (snapPaddleAt > 0) {
         prevPaddle = {
@@ -129,12 +126,26 @@ export function createMatchFrameSmoother(): MatchFrameSmoother {
       snapRightY = live.paddles.right.y
     }
 
-    // Balle : ne recaler que si la physique a vraiment bougé
-    // (ignore les snapshots où seul updatedAt change via input).
     const sig = ballSig(live.ball)
     if (sig !== lastBallSig) {
-      ballX = live.ball.x
-      ballY = live.ball.y
+      if (lastBallSig && ballReceivedAt > 0) {
+        const elapsed = Math.max(0, now - ballReceivedAt)
+        const frames = Math.min(elapsed / TICK_MS, MAX_EXTRAPOLATE_FRAMES)
+        const predX = ballX + ballVx * frames
+        const predY = ballY + ballVy * frames
+        const dist = Math.hypot(live.ball.x - predX, live.ball.y - predY)
+        if (dist < HARD_SNAP_DIST_PX) {
+          // Correction douce vers l’autorité serveur.
+          ballX = predX + (live.ball.x - predX) * 0.4
+          ballY = predY + (live.ball.y - predY) * 0.4
+        } else {
+          ballX = live.ball.x
+          ballY = live.ball.y
+        }
+      } else {
+        ballX = live.ball.x
+        ballY = live.ball.y
+      }
       ballVx = live.ball.vx
       ballVy = live.ball.vy
       ballRadius = live.ball.radius

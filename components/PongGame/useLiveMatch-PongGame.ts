@@ -13,10 +13,10 @@ type StateUpdatePayload = {
   finished?: boolean
 }
 
-/** Polling rapide quand Pusher est absent / déconnecté. */
-const POLL_FAST_MS = 40
+/** Polling quand Pusher est absent / déconnecté. */
+const POLL_FAST_MS = 50
 /** Secours même avec Pusher (évite gel si les events ratent). */
-const POLL_BACKUP_MS = 70
+const POLL_BACKUP_MS = 120
 
 function uiSignature(match: MatchRuntimeState) {
   return [
@@ -111,7 +111,7 @@ export function useLiveMatch(gameId: string | null) {
 
     const stopPolling = () => {
       if (pollTimeoutId !== null) {
-        window.clearTimeout(pollTimeoutId)
+        window.clearInterval(pollTimeoutId)
         pollTimeoutId = null
       }
     }
@@ -172,11 +172,10 @@ export function useLiveMatch(gameId: string | null) {
       }
       stopPolling()
       const gap = pusherLiveRef.current ? POLL_BACKUP_MS : POLL_FAST_MS
-      pollTimeoutId = window.setTimeout(() => {
-        void (async () => {
-          await fetchMatch()
-          schedulePoll()
-        })()
+      // Intervalle fixe : ne pas attendre la fin du fetch (évite les gaps
+      // quand un GET lent étire le cycle).
+      pollTimeoutId = window.setInterval(() => {
+        void fetchMatch()
       }, gap)
     }
 

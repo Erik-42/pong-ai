@@ -37,8 +37,22 @@ export function useFitCanvas(
 
     const fit = () => {
       const rect = board.getBoundingClientRect()
-      const fromBoard = Math.max(0, rect.height)
-      const fromViewport = Math.max(0, viewportBottom() - rect.top - EDGE_PAD)
+      const playfield = canvas.parentElement
+      const chromeH = playfield
+        ? Array.from(playfield.children).reduce((sum, el) => {
+            if (el === canvas) return sum
+            const style = window.getComputedStyle(el)
+            const margin =
+              (parseFloat(style.marginTop) || 0) +
+              (parseFloat(style.marginBottom) || 0)
+            return sum + (el as HTMLElement).offsetHeight + margin
+          }, 0)
+        : 0
+      const fromBoard = Math.max(0, rect.height - chromeH)
+      const fromViewport = Math.max(
+        0,
+        viewportBottom() - rect.top - EDGE_PAD - chromeH
+      )
       const availH = Math.max(1, Math.min(fromBoard || fromViewport, fromViewport))
       const availW = Math.max(
         1,

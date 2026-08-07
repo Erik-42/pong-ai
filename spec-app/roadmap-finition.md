@@ -201,6 +201,10 @@ Idées produit au-delà du MVP livré. À prioriser au cas par cas (pas d’ordr
 ### Streaming
 - [ ] Diffuser sur Twitch et d’autres plateformes de streaming (overlay / intégration OBS, clés API, branding match)
 
+### Personnalisation & gameplay
+- [ ] Changer le thème et le style du jeu (skins terrain / raquettes / balle, palettes rétro, styles au-delà de Classic / Light UI)
+- [ ] Bonus et effets spéciaux en partie (power-ups : accélération, taille raquette, multi-balles, ralentissement, etc. — spawn, durée, sync serveur)
+
 ### Conformité & consentement
 - [ ] Modale cookies : demander l’avis / le consentement de l’utilisateur (accepter / refuser / personnaliser), mémoriser le choix, lien vers la politique de confidentialité
 
