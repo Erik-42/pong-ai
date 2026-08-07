@@ -4,8 +4,5 @@
   "/settings/page": "app/settings/page.js",
   "/play/page": "app/play/page.js",
   "/api/activity/route": "app/api/activity/route.js",
-  "/api/presence/route": "app/api/presence/route.js",
-  "/favicon.ico/route": "app/favicon.ico/route.js",
-  "/api/ai/stats/route": "app/api/ai/stats/route.js",
-  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js"
+  "/api/presence/route": "app/api/presence/route.js"
 }

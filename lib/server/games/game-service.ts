@@ -284,7 +284,7 @@ export async function getGameById(
 
   return {
     ok: true,
-    data: { game, liveMatch: null },
+    data: { game, liveMatch: undefined },
   }
 }
 
