@@ -18,10 +18,6 @@ const PADDLE_LATE_SAVE_Y_MARGIN = 10
 const PADDLE_HIT_X_MARGIN = 0
 /** |vy| max après un rebond. */
 const MAX_BALL_VY = 5.5
-/** Distance max derrière la raquette (vers le but) pour un sauvetage tardif. */
-const INPUT_SAVE_X_SLACK = 48
-/** Tolérance devant la face de contact (px) — au-delà, laisser la collision normale. */
-const INPUT_SAVE_APPROACH_EPS = 1.5
 /** Ticks d’attente avant de valider un but (laisse arriver paddleY ~130 ms). */
 const GOAL_GRACE_TICKS = 8
 
@@ -101,15 +97,14 @@ export class GameEngine {
           ? input.paddleY
           : prev.paddleY,
     }
-    // Snap immédiat : la collision du tick en cours voit la raquette affichée.
+    // Snap immédiat pour la collision du tick.
     if (typeof input.paddleY === 'number' && Number.isFinite(input.paddleY)) {
       const paddle = state.paddles[side]
       paddle.y = Math.max(
         0,
         Math.min(state.height - paddle.height, input.paddleY)
       )
-      // Input en retard : si la balle a déjà dépassé la raquette sans rebond,
-      // on sauve quand même (évite le point fantôme après un « hit » client).
+      // Sauvetage uniquement pendant la grâce de but (pas en approche).
       if (state.status === 'playing' && state[side].kind === 'human') {
         this.tryInputPaddleSave(state, side)
       }
@@ -237,7 +232,7 @@ export class GameEngine {
     side: PlayerSide,
     prevBallX: number,
     prevBallY: number,
-    prevPaddleY: number
+    _prevPaddleY: number
   ) {
     const paddle = state.paddles[side]
     const paddleLeft = side === 'left' ? 12 : state.width - 12 - paddle.width
@@ -247,9 +242,10 @@ export class GameEngine {
     const r = state.ball.radius
     const ball = state.ball
 
-    const padY0 = Math.min(prevPaddleY, paddle.y) - PADDLE_HIT_Y_MARGIN
-    const padY1 =
-      Math.max(prevPaddleY, paddle.y) + paddle.height + PADDLE_HIT_Y_MARGIN
+    // Position courante uniquement : un sweep Y avec paddleY client
+    // (téléport) créait un « mur » vertical et faisait rebondir trop tôt.
+    const padY0 = paddle.y - PADDLE_HIT_Y_MARGIN
+    const padY1 = paddle.y + paddle.height + PADDLE_HIT_Y_MARGIN
 
     const ballX0 = Math.min(prevBallX, ball.x) - r
     const ballX1 = Math.max(prevBallX, ball.x) + r
@@ -405,8 +401,8 @@ export class GameEngine {
   }
 
   /**
-   * Quand paddleY client arrive en retard : sauve pendant la grâce ou
-   * si la balle est déjà derrière / sur la raquette.
+   * Sauvetage uniquement si un but est en grâce (paddleY arrivé trop tard).
+   * Pas de rebond « préventif » pendant l’approche.
    */
   private tryInputPaddleSave(state: MatchRuntimeState, side: PlayerSide) {
     if (isMatchCountdownPending(state)) {
@@ -414,62 +410,24 @@ export class GameEngine {
     }
 
     const pending = this.pendingGoals.get(state.id)
-    if (pending && pending.defender === side) {
-      state.ball.y = pending.ballY
-      if (
-        this.bounceIfPaddleCoversBall(
-          state,
-          side,
-          PADDLE_LATE_SAVE_Y_MARGIN,
-          true,
-          true
-        )
-      ) {
-        this.pendingGoals.delete(state.id)
-        return true
-      }
+    if (!pending || pending.defender !== side) {
       return false
     }
 
-    const paddle = state.paddles[side]
-    const ball = state.ball
-    const paddleLeft = side === 'left' ? 12 : state.width - 12 - paddle.width
-    const paddleRight = paddleLeft + paddle.width
-    const r = ball.radius
-
-    if (side === 'left') {
-      if (ball.vx >= 0) {
-        return false
-      }
-      // Face de contact = bord droit de la raquette + rayon.
-      // Ne sauver que si la balle a atteint / dépassé ce point (pas en approche).
-      const contactX = paddleRight + r
-      if (ball.x > contactX + INPUT_SAVE_APPROACH_EPS) {
-        return false
-      }
-      if (ball.x < paddleLeft - r - INPUT_SAVE_X_SLACK) {
-        return false
-      }
-    } else {
-      if (ball.vx <= 0) {
-        return false
-      }
-      const contactX = paddleLeft - r
-      if (ball.x < contactX - INPUT_SAVE_APPROACH_EPS) {
-        return false
-      }
-      if (ball.x > paddleRight + r + INPUT_SAVE_X_SLACK) {
-        return false
-      }
+    state.ball.y = pending.ballY
+    if (
+      this.bounceIfPaddleCoversBall(
+        state,
+        side,
+        PADDLE_LATE_SAVE_Y_MARGIN,
+        true,
+        true
+      )
+    ) {
+      this.pendingGoals.delete(state.id)
+      return true
     }
-
-    return this.bounceIfPaddleCoversBall(
-      state,
-      side,
-      PADDLE_LATE_SAVE_Y_MARGIN,
-      false,
-      false
-    )
+    return false
   }
 
   private bounceIfPaddleCoversBall(

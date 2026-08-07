@@ -205,6 +205,7 @@ export function createMatchFrameSmoother(): MatchFrameSmoother {
           humanY = live.paddles[side].y
         }
         humanSideBound = side
+        // Affichage 100 % local : ne jamais recoller au serveur (sinon sauts).
         if (dtMs > 0) {
           const { up, down } = readInputForSide(
             side,
@@ -254,7 +255,14 @@ export function createMatchFrameSmoother(): MatchFrameSmoother {
     }
 
     const elapsed = Math.max(0, opts.now - ballReceivedAt)
-    const frames = Math.min(elapsed / TICK_MS, MAX_EXTRAPOLATE_FRAMES)
+    let frames = Math.min(elapsed / TICK_MS, MAX_EXTRAPOLATE_FRAMES)
+    // Zone raquette : pas d’extrapolation (position serveur stricte).
+    const nearSidePaddle =
+      (ballVx < 0 && ballX < live.width * 0.3) ||
+      (ballVx > 0 && ballX > live.width * 0.7)
+    if (nearSidePaddle) {
+      frames = 0
+    }
     let x = ballX + ballVx * frames
     let y = ballY + ballVy * frames
     let vy = ballVy
@@ -265,21 +273,6 @@ export function createMatchFrameSmoother(): MatchFrameSmoother {
     } else if (y > live.height - ballRadius) {
       y = live.height - ballRadius
       vy = -Math.abs(vy)
-    }
-
-    // Ne pas traverser la face des raquettes en extrapolation si le contact
-    // Y est plausible (sinon la balle « rebondit » trop tôt à l’écran).
-    const leftFace = 12 + paddles.left.width + ballRadius + 0.5
-    const rightFace =
-      live.width - 12 - paddles.right.width - ballRadius - 0.5
-    const coversY = (
-      paddle: { y: number; height: number },
-      by: number
-    ) => by + ballRadius >= paddle.y && by - ballRadius <= paddle.y + paddle.height
-    if (ballVx < 0 && x < leftFace && coversY(paddles.left, y)) {
-      x = leftFace
-    } else if (ballVx > 0 && x > rightFace && coversY(paddles.right, y)) {
-      x = rightFace
     }
 
     return {

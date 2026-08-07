@@ -179,10 +179,13 @@ describe('GameEngine', () => {
   it('sauve au moment où paddleY arrive alors que la balle a déjà dépassé', () => {
     const state = makePlayingMatch(engine)
     state.paddles.left.y = 50
-    state.ball.x = 8
+    state.ball.x = -2
     state.ball.y = 300
     state.ball.vx = -PONG_PACE.ballInitialVx
     state.ball.vy = 0
+    // Arme la grâce (paddle trop loin pour late-save immédiat)
+    engine.tick(state)
+    expect(state.score.right).toBe(0)
     engine.applyInput(state, 'left', {
       up: false,
       down: false,
@@ -196,7 +199,6 @@ describe('GameEngine', () => {
   it('ne rebondit pas via paddleY tant que la balle n’a pas atteint la raquette', () => {
     const state = makePlayingMatch(engine)
     state.paddles.left.y = 250
-    // Encore clairement devant la face de contact (~32)
     state.ball.x = 55
     state.ball.y = 300
     state.ball.vx = -PONG_PACE.ballInitialVx
@@ -208,6 +210,22 @@ describe('GameEngine', () => {
     })
     expect(state.ball.vx).toBeLessThan(0)
     expect(state.ball.x).toBe(55)
+  })
+
+  it('ne rebondit pas via paddleY si la balle est encore devant la face', () => {
+    const state = makePlayingMatch(engine)
+    state.paddles.left.y = 250
+    state.ball.x = 34
+    state.ball.y = 300
+    state.ball.vx = -PONG_PACE.ballInitialVx
+    state.ball.vy = 0
+    engine.applyInput(state, 'left', {
+      up: false,
+      down: false,
+      paddleY: 250,
+    })
+    expect(state.ball.vx).toBeLessThan(0)
+    expect(state.ball.x).toBe(34)
   })
 
   it('sauve pendant la fenêtre de grâce après un but fantôme', () => {
