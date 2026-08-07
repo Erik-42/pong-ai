@@ -9,13 +9,13 @@ import {
 
 export const dynamic = 'force-dynamic'
 
-ensureMatchTickerStarted()
-
 /** Snapshot live : id opaque (UUID) ; pas de passwordHash dans la réponse. */
 export async function GET(
   _request: Request,
   { params }: { params: { id: string } }
 ) {
+  // Relance le ticker si le heartbeat est mort (HMR / next dev).
+  ensureMatchTickerStarted()
   const result = await getGameById(params.id)
   if (!result.ok) {
     return NextResponse.json(

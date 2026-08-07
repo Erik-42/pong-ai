@@ -229,6 +229,18 @@ export async function createGame(
     include: { participants: true },
   })
 
+  const userIds = [leftUserId, rightUserId].filter(
+    (id): id is string => Boolean(id)
+  )
+  const users =
+    userIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: userPublicSelect,
+        })
+      : []
+  const nameById = new Map(users.map((u) => [u.id, u.username]))
+
   const liveMatch = matchStore.create({
     id: game.id,
     mode,
@@ -244,6 +256,8 @@ export async function createGame(
         : undefined,
     leftUserId,
     rightUserId,
+    leftUsername: leftUserId ? nameById.get(leftUserId) : undefined,
+    rightUsername: rightUserId ? nameById.get(rightUserId) : undefined,
   })
 
   return { ok: true, data: { game, liveMatch } }
@@ -337,7 +351,17 @@ export async function updateGame(
       return err(409, 'Aucun siège libre dans cette partie.')
     }
 
-    liveMatch = matchStore.join(gameId, joinSide, userId)
+    const joiner = await prisma.user.findUnique({
+      where: { id: userId },
+      select: userPublicSelect,
+    })
+
+    liveMatch = matchStore.join(
+      gameId,
+      joinSide,
+      userId,
+      joiner?.username
+    )
     if (!liveMatch) {
       return err(400, 'Impossible de rejoindre cette partie.')
     }

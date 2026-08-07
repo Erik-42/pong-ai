@@ -4,8 +4,8 @@ import { readInputForSide, type MatchKeys } from '@/components/PongGame/matchInp
 
 const TICK_MS = 1000 / 60
 const MAX_FRAME_DT_MS = 32
-/** Extrapolation max (~250 ms) — tolère les gaps de poll sans figer la balle. */
-const MAX_EXTRAPOLATE_FRAMES = 15
+/** Extrapolation max (~750 ms) — couvre les ralentissements `next dev` / poll. */
+const MAX_EXTRAPOLATE_FRAMES = 45
 /** Au-delà : reset balle (but / téléport serveur) plutôt que blend. */
 const HARD_SNAP_DIST_PX = 48
 

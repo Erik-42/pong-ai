@@ -17,6 +17,8 @@ interface CreateMatchPayload {
   rightAiType?: AIType
   leftUserId?: string
   rightUserId?: string
+  leftUsername?: string
+  rightUsername?: string
 }
 
 class MatchStore {
@@ -34,11 +36,13 @@ class MatchStore {
         kind: payload.leftKind,
         aiType: payload.leftAiType,
         userId: payload.leftUserId,
+        username: payload.leftUsername,
       },
       right: {
         kind: payload.rightKind,
         aiType: payload.rightAiType,
         userId: payload.rightUserId,
+        username: payload.rightUsername,
       },
     })
 
@@ -67,7 +71,7 @@ class MatchStore {
     return this.matches.get(id)
   }
 
-  join(id: string, side: PlayerSide, userId: string) {
+  join(id: string, side: PlayerSide, userId: string, username?: string) {
     const match = this.matches.get(id)
     if (!match || match.status === 'finished') {
       return null
@@ -82,6 +86,9 @@ class MatchStore {
     }
 
     match[side].userId = userId
+    if (username) {
+      match[side].username = username
+    }
     match.updatedAt = Date.now()
 
     if (match.left.userId && match.right.userId) {
@@ -100,6 +107,7 @@ class MatchStore {
     }
     if (match[side].kind === 'human') {
       match[side].userId = undefined
+      match[side].username = undefined
     }
     if (!match.left.userId || !match.right.userId) {
       match.status = 'waiting'

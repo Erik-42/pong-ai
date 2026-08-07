@@ -193,6 +193,23 @@ describe('GameEngine', () => {
     expect(state.paddles.left.y).toBe(260)
   })
 
+  it('ne rebondit pas via paddleY tant que la balle n’a pas atteint la raquette', () => {
+    const state = makePlayingMatch(engine)
+    state.paddles.left.y = 250
+    // Encore clairement devant la face de contact (~32)
+    state.ball.x = 55
+    state.ball.y = 300
+    state.ball.vx = -PONG_PACE.ballInitialVx
+    state.ball.vy = 0
+    engine.applyInput(state, 'left', {
+      up: false,
+      down: false,
+      paddleY: 250,
+    })
+    expect(state.ball.vx).toBeLessThan(0)
+    expect(state.ball.x).toBe(55)
+  })
+
   it('sauve pendant la fenêtre de grâce après un but fantôme', () => {
     const state = makePlayingMatch(engine)
     state.paddles.left.y = 50

@@ -14,9 +14,9 @@ type StateUpdatePayload = {
 }
 
 /** Polling quand Pusher est absent / déconnecté. */
-const POLL_FAST_MS = 50
+const POLL_FAST_MS = process.env.NODE_ENV === 'development' ? 100 : 50
 /** Secours même avec Pusher (évite gel si les events ratent). */
-const POLL_BACKUP_MS = 120
+const POLL_BACKUP_MS = process.env.NODE_ENV === 'development' ? 200 : 120
 
 function uiSignature(match: MatchRuntimeState) {
   return [
@@ -26,6 +26,8 @@ function uiSignature(match: MatchRuntimeState) {
     match.winner ?? '',
     match.left.userId ?? '',
     match.right.userId ?? '',
+    match.left.username ?? '',
+    match.right.username ?? '',
     match.startsAt ?? '',
     match.prepReady ? '1' : '0',
   ].join('|')
@@ -58,6 +60,7 @@ export function useLiveMatch(gameId: string | null) {
     let pollingStopped = false
     let pollTimeoutId: number | null = null
     let consecutiveFailures = 0
+    let consecutiveMisses = 0
     let inFlight = false
 
     const commitMatch = (next: MatchRuntimeState) => {
@@ -148,11 +151,17 @@ export function useLiveMatch(gameId: string | null) {
         }
         consecutiveFailures = 0
         if (data.liveMatch) {
+          consecutiveMisses = 0
           commitMatch(data.liveMatch)
         } else {
-          setLoadError(
-            'Partie live introuvable. Redémarre le serveur de dev ou crée une nouvelle partie.'
-          )
+          consecutiveMisses += 1
+          // En `next dev`, HMR peut renvoyer un snapshot vide un instant —
+          // ne pas spammer l’UI / casser le flux pour un miss isolé.
+          if (consecutiveMisses >= 8) {
+            setLoadError(
+              'Partie live introuvable. Redémarre le serveur de dev ou crée une nouvelle partie.'
+            )
+          }
         }
       } catch {
         consecutiveFailures += 1

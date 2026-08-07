@@ -61,10 +61,17 @@ const AI_LABELS: Record<string, string> = {
 function sideLabel(
   kind: 'human' | 'ai',
   aiType?: string,
-  username?: string
+  username?: string,
+  userId?: string
 ) {
   if (kind === 'human') {
-    return username || 'Joueur'
+    if (username) {
+      return username
+    }
+    if (!userId) {
+      return 'En attente'
+    }
+    return 'Joueur'
   }
   return AI_LABELS[aiType ?? ''] ?? 'IA'
 }
@@ -483,11 +490,17 @@ export default function PongGame({
       scoreRight: match.score.right,
       winner: match.winner,
       durationMs: Math.max(0, Date.now() - match.startedAt),
-      leftLabel: sideLabel(match.left.kind, match.left.aiType, match.left.username),
+      leftLabel: sideLabel(
+        match.left.kind,
+        match.left.aiType,
+        match.left.username,
+        match.left.userId
+      ),
       rightLabel: sideLabel(
         match.right.kind,
         match.right.aiType,
-        match.right.username
+        match.right.username,
+        match.right.userId
       ),
     })
   }, [gameId, match, onMatchFinished, apiMode])
@@ -576,14 +589,16 @@ export default function PongGame({
     ? sideLabel(
         rosterSource.left.kind,
         rosterSource.left.aiType,
-        rosterSource.left.username
+        rosterSource.left.username,
+        rosterSource.left.userId
       )
     : '…'
   const rightPlayerLabel = rosterSource
     ? sideLabel(
         rosterSource.right.kind,
         rosterSource.right.aiType,
-        rosterSource.right.username
+        rosterSource.right.username,
+        rosterSource.right.userId
       )
     : '…'
 
