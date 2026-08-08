@@ -1,0 +1,20 @@
+.route-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: min(60vh, 28rem);
+  width: 100%;
+  padding: 2rem 1rem;
+  box-sizing: border-box;
+}
+
+.route-loading__label {
+  margin: 0;
+  font-family: var(--font-press-start), 'Press Start 2P', monospace;
+  font-size: clamp(0.55rem, 2.5vw, 0.75rem);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-brand-neon);
+  text-align: center;
+  line-height: 1.6;
+}

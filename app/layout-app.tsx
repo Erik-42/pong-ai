@@ -19,6 +19,9 @@ const themeBootScript = `
 })();
 `
 
+const fontHref =
+  'https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Press+Start+2P&family=VT323&display=swap'
+
 export default function RootLayout({
   children,
 }: {
@@ -28,6 +31,13 @@ export default function RootLayout({
     <html lang="fr" suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link
+          rel="preconnect"
+          href="https://fonts.gstatic.com"
+          crossOrigin="anonymous"
+        />
+        <link rel="stylesheet" href={fontHref} />
       </head>
       <body className="app-shell">
         <Providers>

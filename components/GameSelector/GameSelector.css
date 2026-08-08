@@ -165,6 +165,27 @@
   overflow-wrap: anywhere;
 }
 
+.game-selector__loading,
+.game-selector__modal-loading {
+  margin: 1.5rem auto;
+  padding: 0 1rem;
+  text-align: center;
+  font-family: var(--font-press-start), 'Press Start 2P', monospace;
+  font-size: clamp(0.55rem, 2.5vw, 0.7rem);
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+  color: var(--color-text-muted);
+}
+
+.game-selector__aside-placeholder {
+  width: 100%;
+  min-height: 8rem;
+  border: 1px solid color-mix(in srgb, var(--color-line) 35%, transparent);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  box-sizing: border-box;
+}
+
 .game-selector__menu {
   display: flex;
   flex-direction: column;

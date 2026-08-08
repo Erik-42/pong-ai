@@ -80,8 +80,7 @@ export default function LiveActivity({
   useEffect(() => {
     if (!authenticated) return
     const run = async () => {
-      await heartbeat()
-      await refresh()
+      await Promise.all([heartbeat(), refresh()])
     }
     void run()
     const beat = window.setInterval(() => void run(), 15_000)

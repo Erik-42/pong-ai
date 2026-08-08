@@ -1,13 +1,3 @@
 {
-  "/play/page": "app/play/page.js",
-  "/page": "app/page.js",
-  "/settings/page": "app/settings/page.js",
-  "/api/ai/stats/route": "app/api/ai/stats/route.js",
-  "/api/activity/route": "app/api/activity/route.js",
-  "/api/presence/route": "app/api/presence/route.js",
-  "/api/user/me/route": "app/api/user/me/route.js",
-  "/api/leaderboard/route": "app/api/leaderboard/route.js",
-  "/api/results/route": "app/api/results/route.js",
-  "/api/games/route": "app/api/games/route.js",
-  "/api/games/[id]/route": "app/api/games/[id]/route.js"
+  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js"
 }

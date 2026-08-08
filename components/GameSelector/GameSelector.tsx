@@ -1,22 +1,62 @@
 'use client'
 
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { signOut, useSession } from 'next-auth/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import AiMatchSetup from '@/components/AiMatchSetup/AiMatchSetup'
-import PlayerVsAiSetup from '@/components/PlayerVsAiSetup/PlayerVsAiSetup'
-import Lobby from '@/components/Lobby/Lobby'
-import MatchResult from '@/components/MatchResult/MatchResult'
 import Modal from '@/components/Modal/Modal'
 import LeaderboardList from '@/components/LeaderboardList/LeaderboardList'
 import ResultsList from '@/components/ResultsList/ResultsList'
-import LiveActivity from '@/components/LiveActivity/LiveActivity'
 import BrandTitle from '@/components/BrandTitle/BrandTitle'
-import PongGame from '@/components/PongGame/PongGame'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
-import Stats from '@/components/Stats/Stats'
 import { pickDemoAiPair } from '@/lib/demo-ai-pair'
 import './GameSelector.css'
+
+const screenLoading = (
+  <p className="game-selector__loading" role="status">
+    Chargement…
+  </p>
+)
+
+const PongGame = dynamic(() => import('@/components/PongGame/PongGame'), {
+  ssr: false,
+  loading: () => screenLoading,
+})
+
+const Lobby = dynamic(() => import('@/components/Lobby/Lobby'), {
+  loading: () => screenLoading,
+})
+
+const AiMatchSetup = dynamic(
+  () => import('@/components/AiMatchSetup/AiMatchSetup'),
+  { loading: () => screenLoading }
+)
+
+const PlayerVsAiSetup = dynamic(
+  () => import('@/components/PlayerVsAiSetup/PlayerVsAiSetup'),
+  { loading: () => screenLoading }
+)
+
+const MatchResult = dynamic(() => import('@/components/MatchResult/MatchResult'), {
+  loading: () => screenLoading,
+})
+
+const Stats = dynamic(() => import('@/components/Stats/Stats'), {
+  ssr: false,
+  loading: () => (
+    <div className="game-selector__aside-placeholder" aria-hidden="true" />
+  ),
+})
+
+const LiveActivity = dynamic(
+  () => import('@/components/LiveActivity/LiveActivity'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="game-selector__aside-placeholder" aria-hidden="true" />
+    ),
+  }
+)
 
 type GameMode = PongApiMode
 type Screen = 'menu' | 'lobby' | 'ai-setup' | 'pvia-setup' | 'game' | 'result'
@@ -77,34 +117,43 @@ export default function GameSelector() {
   )
   const deepLinkHandled = useRef(false)
 
-  const openLeaderboard = useCallback(async () => {
+  const openLeaderboard = useCallback(() => {
+    setLeaderboardOpen(true)
     setScoresLoading('leaderboard')
-    try {
-      const response = await fetch('/api/leaderboard')
-      const data = await response.json()
-      setLeaderboard(data.leaderboard ?? [])
-      setLeaderboardOpen(true)
-    } finally {
-      setScoresLoading(null)
-    }
+    void fetch('/api/leaderboard')
+      .then(async (response) => {
+        const data = await response.json()
+        setLeaderboard(data.leaderboard ?? [])
+      })
+      .catch(() => {
+        setLeaderboard([])
+      })
+      .finally(() => {
+        setScoresLoading(null)
+      })
   }, [])
 
-  const openResults = useCallback(async () => {
-    if (!session?.user?.id) return
-    setScoresLoading('results')
-    try {
-      const response = await fetch('/api/results')
-      if (!response.ok) {
-        setResults([])
-        setResultsOpen(true)
-        return
-      }
-      const data = await response.json()
-      setResults(data.results ?? [])
-      setResultsOpen(true)
-    } finally {
-      setScoresLoading(null)
+  const openResults = useCallback(() => {
+    if (!session?.user?.id) {
+      return
     }
+    setResultsOpen(true)
+    setScoresLoading('results')
+    void fetch('/api/results')
+      .then(async (response) => {
+        if (!response.ok) {
+          setResults([])
+          return
+        }
+        const data = await response.json()
+        setResults(data.results ?? [])
+      })
+      .catch(() => {
+        setResults([])
+      })
+      .finally(() => {
+        setScoresLoading(null)
+      })
   }, [session?.user?.id])
 
   const enterPvpMatch = useCallback((gameId: string) => {
@@ -674,7 +723,13 @@ export default function GameSelector() {
         title="Highscores"
         onClose={() => setLeaderboardOpen(false)}
       >
-        <LeaderboardList entries={leaderboard} />
+        {scoresLoading === 'leaderboard' ? (
+          <p className="game-selector__modal-loading" role="status">
+            Chargement…
+          </p>
+        ) : (
+          <LeaderboardList entries={leaderboard} />
+        )}
       </Modal>
 
       <Modal
@@ -682,7 +737,13 @@ export default function GameSelector() {
         title="Mes derniers matchs"
         onClose={() => setResultsOpen(false)}
       >
-        <ResultsList entries={results} />
+        {scoresLoading === 'results' ? (
+          <p className="game-selector__modal-loading" role="status">
+            Chargement…
+          </p>
+        ) : (
+          <ResultsList entries={results} />
+        )}
       </Modal>
     </div>
   )
