@@ -28,12 +28,14 @@ function playersWidthPx(frameW: number) {
 /**
  * Dimensionne le cadre CRT / canvas en 4:3 dans l’espace restant sous la barre joueurs.
  * Ne s’appuie PAS sur la hauteur du board (sinon boucle ResizeObserver → disparition).
+ * `layoutEpoch` : forcer un recalcul (ex. apparition des contrôles tactiles).
  */
 export function useFitCanvas(
   rootRef: RefObject<HTMLElement | null>,
   boardRef: RefObject<HTMLElement | null>,
   canvasRef: RefObject<HTMLCanvasElement | null>,
-  playersRef?: RefObject<HTMLElement | null>
+  playersRef?: RefObject<HTMLElement | null>,
+  layoutEpoch?: number | boolean | string | null
 ) {
   useEffect(() => {
     const root = rootRef.current
@@ -93,8 +95,15 @@ export function useFitCanvas(
         1,
         Math.min(boardRect.width || rootW, rootW, winW) - EDGE_PAD
       )
-      // Hauteur : espace viewport sous le haut du board — indépendant du canvas.
-      const availH = Math.max(1, viewportBottom() - boardRect.top - EDGE_PAD)
+      // Hauteur : espace viewport sous le haut du board — borné par le bas du board
+      // (laisse la place aux contrôles tactiles sous le CRT).
+      const boardBottom = boardRect.bottom > boardRect.top
+        ? boardRect.bottom
+        : viewportBottom()
+      const availH = Math.max(
+        1,
+        Math.min(viewportBottom(), boardBottom) - boardRect.top - EDGE_PAD
+      )
 
       const scale = Math.min(availW / LOGICAL_WIDTH, availH / LOGICAL_HEIGHT, 1)
       let nextW = Math.max(1, Math.floor(LOGICAL_WIDTH * scale))
@@ -136,5 +145,5 @@ export function useFitCanvas(
       window.visualViewport?.removeEventListener('resize', scheduleFit)
       window.visualViewport?.removeEventListener('scroll', scheduleFit)
     }
-  }, [rootRef, boardRef, canvasRef, playersRef])
+  }, [rootRef, boardRef, canvasRef, playersRef, layoutEpoch])
 }

@@ -80,3 +80,39 @@ export function applyKeyEvent(
   }
   return false
 }
+
+/**
+ * Applique un appui tactile haut/bas sur les flags clavier
+ * (même mapping que readInputForSide).
+ */
+export function applyTouchDirection(
+  keys: MatchKeys,
+  direction: 'up' | 'down',
+  pressed: boolean,
+  side: 'left' | 'right',
+  soloHuman: boolean
+) {
+  if (soloHuman) {
+    if (direction === 'up') {
+      keys.w = pressed
+      keys.up = pressed
+    } else {
+      keys.s = pressed
+      keys.down = pressed
+    }
+    return
+  }
+  if (side === 'left') {
+    if (direction === 'up') {
+      keys.w = pressed
+    } else {
+      keys.s = pressed
+    }
+    return
+  }
+  if (direction === 'up') {
+    keys.up = pressed
+  } else {
+    keys.down = pressed
+  }
+}

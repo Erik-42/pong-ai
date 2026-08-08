@@ -14,9 +14,12 @@ import { usePlayingShell } from '@/components/PongGame/usePlayingShell-PongGame'
 import FullscreenToggle from '@/components/FullscreenToggle/FullscreenToggle'
 import {
   applyKeyEvent,
+  applyTouchDirection,
   readInputForSide,
   resolveHumanSide,
 } from '@/components/PongGame/matchInput-PongGame'
+import TouchControls from '@/components/TouchControls/TouchControls'
+import type { TouchControlsDirection } from '@/components/TouchControls/TouchControls'
 import {
   createMatchFrameSmoother,
   MATCH_FRAME_HITCH_MS,
@@ -265,7 +268,7 @@ export default function PongGame({
   humanSideRef.current = humanSide
   soloHumanRef.current = soloHuman
 
-  useFitCanvas(rootRef, boardRef, canvasRef, playersRef)
+  useFitCanvas(rootRef, boardRef, canvasRef, playersRef, humanSide)
   usePlayingShell(true)
 
   useEffect(() => {
@@ -789,6 +792,25 @@ export default function PongGame({
             />
           </CrtFrame>
         </div>
+        {humanSide ? (
+          <div className="pong-game__touch">
+            <TouchControls
+              disabled={isPaused || match?.status === 'finished'}
+              onDirectionChange={(
+                direction: TouchControlsDirection,
+                pressed: boolean
+              ) => {
+                applyTouchDirection(
+                  keysRef.current,
+                  direction,
+                  pressed,
+                  humanSide,
+                  soloHuman
+                )
+              }}
+            />
+          </div>
+        ) : null}
       </div>
     </div>
   )
