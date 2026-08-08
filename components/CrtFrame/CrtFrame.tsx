@@ -7,7 +7,7 @@ type CrtFrameProps = {
 }
 
 /**
- * Cadre CRT (silhouette, phosphore verdâtre, scanlines, vignette, bezel).
+ * Cadre CRT (silhouette, phosphore verdâtre, scanlines, bande glissante, bezel).
  * Pas de filtre SVG sur le canvas : il le rendait invisible.
  */
 export default function CrtFrame({ children, className }: CrtFrameProps) {
@@ -19,6 +19,7 @@ export default function CrtFrame({ children, className }: CrtFrameProps) {
           <div className="crt-frame__content">{children}</div>
           <div className="crt-frame__phosphor" aria-hidden="true" />
           <div className="crt-frame__scanlines" aria-hidden="true" />
+          <div className="crt-frame__roll" aria-hidden="true" />
           <div className="crt-frame__grain" aria-hidden="true" />
           <div className="crt-frame__vignette" aria-hidden="true" />
           <div className="crt-frame__glass-edge" aria-hidden="true" />
