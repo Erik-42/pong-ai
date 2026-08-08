@@ -2,7 +2,13 @@
  * Éléments de terrain canvas style CRT (ligne centrale, halo, balle carrée).
  */
 
-const HALO_COLOR = 'rgba(255, 255, 255, 0.7)'
+import {
+  CRT_PHOSPHOR_HALO,
+  CRT_PHOSPHOR_INK,
+} from '@/lib/court-layout'
+
+const HALO_COLOR = CRT_PHOSPHOR_HALO
+const INK = CRT_PHOSPHOR_INK
 
 /** Rectangle blanc avec léger halo phosphorescent. */
 export function drawHaloRect(
@@ -16,7 +22,7 @@ export function drawHaloRect(
   ctx.save()
   ctx.shadowColor = HALO_COLOR
   ctx.shadowBlur = blur
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = INK
   ctx.fillRect(x, y, w, h)
   // Second passage net (le glow ne floute pas le cœur).
   ctx.shadowBlur = 0
@@ -91,7 +97,7 @@ export function drawCrtPaddle(
   }
 
   ctx.save()
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = INK
   ctx.shadowColor = HALO_COLOR
   ctx.shadowBlur = blur
   fillPath()
@@ -120,7 +126,7 @@ export function drawCenterDivider(
   ctx.save()
   ctx.shadowColor = HALO_COLOR
   ctx.shadowBlur = 6
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = INK
   for (let y = top; y + dash <= bottom; y += dash + gap) {
     ctx.fillRect(x, y, dash, dash)
   }
@@ -155,7 +161,7 @@ export function drawSquareBall(
     const s = Math.max(3, Math.round(size * (0.55 + (1 - i / ballTrail.length) * 0.35)))
     ctx.save()
     ctx.globalAlpha = alpha
-    ctx.fillStyle = '#fff'
+    ctx.fillStyle = INK
     ctx.shadowColor = HALO_COLOR
     ctx.shadowBlur = 6
     ctx.fillRect(Math.round(t.x - s / 2), Math.round(t.y - s / 2), s, s)
@@ -195,7 +201,7 @@ export function drawGoalFlash(
   ctx.globalAlpha = Math.min(1, life * 1.2)
   ctx.shadowColor = HALO_COLOR
   ctx.shadowBlur = 14
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = INK
   ctx.fillRect(cx - size / 2, cy - size / 2, size, size)
   ctx.shadowBlur = 0
   ctx.fillRect(cx - size / 2, cy - size / 2, size, size)

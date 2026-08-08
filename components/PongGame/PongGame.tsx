@@ -51,6 +51,8 @@ import {
   COURT_PAD_X,
   COURT_SCORE_TOP,
   CRT_BARREL_STRENGTH,
+  CRT_PHOSPHOR_BG,
+  CRT_PHOSPHOR_INK,
 } from '@/lib/court-layout'
 
 interface PongGameProps {
@@ -111,7 +113,7 @@ function drawServerFrame(
   const w = canvas.width
   const h = canvas.height
 
-  bufferCtx.fillStyle = '#000'
+  bufferCtx.fillStyle = CRT_PHOSPHOR_BG
   bufferCtx.fillRect(0, 0, w, h)
 
   drawCenterDivider(bufferCtx, w, h, COURT_LINE_GAP)
@@ -186,7 +188,7 @@ function drawServerFrame(
     bufferCtx.font = '96px monospace'
     bufferCtx.textAlign = 'center'
     bufferCtx.fillText(String(sec), w / 2, h / 2)
-    bufferCtx.fillStyle = '#fff'
+    bufferCtx.fillStyle = CRT_PHOSPHOR_INK
     bufferCtx.font = '22px monospace'
     bufferCtx.fillText('Prépare-toi…', w / 2, h / 2 + 56)
   }
@@ -194,7 +196,7 @@ function drawServerFrame(
   if (paused) {
     bufferCtx.fillStyle = 'rgba(0, 0, 0, 0.5)'
     bufferCtx.fillRect(0, 0, w, h)
-    bufferCtx.fillStyle = '#fff'
+    bufferCtx.fillStyle = CRT_PHOSPHOR_INK
     bufferCtx.font = '36px monospace'
     bufferCtx.textAlign = 'center'
     bufferCtx.fillText('PAUSE', w / 2, h / 2)

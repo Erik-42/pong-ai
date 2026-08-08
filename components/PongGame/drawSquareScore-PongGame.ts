@@ -1,3 +1,8 @@
+import {
+  CRT_PHOSPHOR_HALO,
+  CRT_PHOSPHOR_INK,
+} from '@/lib/court-layout'
+
 /**
  * Dessine un score sur 2 chiffres en blocs carrés (style Pong / 7 segments pixel).
  */
@@ -124,10 +129,10 @@ export function drawSquareScore(
   let x = centerX - totalW / 2
   const y = top
 
-  ctx.fillStyle = '#fff'
+  ctx.fillStyle = CRT_PHOSPHOR_INK
   if (glow) {
     ctx.save()
-    ctx.shadowColor = 'rgba(255, 255, 255, 0.75)'
+    ctx.shadowColor = CRT_PHOSPHOR_HALO
     ctx.shadowBlur = 16
     for (const ch of text) {
       drawDigit(ctx, ch, x, y, cell, gap)

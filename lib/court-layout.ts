@@ -11,3 +11,8 @@ export const COURT_SCORE_TOP = 48
 export const COURT_LINE_GAP = 52
 /** Intensité de la compression verticale aux bords (raquettes / coins TV). */
 export const CRT_BARREL_STRENGTH = 0.11
+
+/** Phosphore P1 — fond / encre verdâtres (vieux moniteur mono). */
+export const CRT_PHOSPHOR_BG = '#07140a'
+export const CRT_PHOSPHOR_INK = '#c6f0a0'
+export const CRT_PHOSPHOR_HALO = 'rgba(160, 230, 110, 0.75)'

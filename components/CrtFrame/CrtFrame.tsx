@@ -7,7 +7,7 @@ type CrtFrameProps = {
 }
 
 /**
- * Cadre CRT (silhouette, scanlines, vignette, bezel).
+ * Cadre CRT (silhouette, phosphore verdâtre, scanlines, vignette, bezel).
  * Pas de filtre SVG sur le canvas : il le rendait invisible.
  */
 export default function CrtFrame({ children, className }: CrtFrameProps) {
