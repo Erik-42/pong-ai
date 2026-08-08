@@ -10,21 +10,23 @@ import {
 const HALO_COLOR = CRT_PHOSPHOR_BRIGHT_HALO
 const INK = CRT_PHOSPHOR_BRIGHT
 
-/** Rectangle blanc avec léger halo phosphorescent. */
+/** Rectangle blanc avec halo phosphorescent fort. */
 export function drawHaloRect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  blur = 10
+  blur = 16
 ) {
   ctx.save()
-  ctx.shadowColor = HALO_COLOR
-  ctx.shadowBlur = blur
   ctx.fillStyle = INK
+  ctx.shadowColor = HALO_COLOR
+  // Halo large puis serré, puis cœur net.
+  ctx.shadowBlur = blur * 1.6
   ctx.fillRect(x, y, w, h)
-  // Second passage net (le glow ne floute pas le cœur).
+  ctx.shadowBlur = blur
+  ctx.fillRect(x, y, w, h)
   ctx.shadowBlur = 0
   ctx.fillRect(x, y, w, h)
   ctx.restore()
@@ -58,7 +60,7 @@ export function drawCrtPaddle(
   h: number,
   side: 'left' | 'right',
   canvasHeight: number,
-  blur = 12
+  blur = 18
 ) {
   const steps = Math.max(8, Math.ceil(h / 6))
   const outer: Array<{ x: number; y: number }> = []
@@ -99,6 +101,8 @@ export function drawCrtPaddle(
   ctx.save()
   ctx.fillStyle = INK
   ctx.shadowColor = HALO_COLOR
+  ctx.shadowBlur = blur * 1.6
+  fillPath()
   ctx.shadowBlur = blur
   fillPath()
   ctx.shadowBlur = 0
@@ -125,8 +129,12 @@ export function drawCenterDivider(
   }
   ctx.save()
   ctx.shadowColor = HALO_COLOR
-  ctx.shadowBlur = 6
+  ctx.shadowBlur = 12
   ctx.fillStyle = INK
+  for (let y = top; y + dash <= bottom; y += dash + gap) {
+    ctx.fillRect(x, y, dash, dash)
+  }
+  ctx.shadowBlur = 6
   for (let y = top; y + dash <= bottom; y += dash + gap) {
     ctx.fillRect(x, y, dash, dash)
   }
@@ -170,7 +178,7 @@ export function drawSquareBall(
 
   const x = Math.round(cx - size / 2)
   const y = Math.round(cy - size / 2)
-  drawHaloRect(ctx, x, y, size, size, 8)
+  drawHaloRect(ctx, x, y, size, size, 14)
 }
 
 export function resetBallTrail() {

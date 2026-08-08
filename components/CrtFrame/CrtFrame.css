@@ -34,8 +34,8 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  /* Fond verdâtre un peu plus contrasté */
-  background: #06100a;
+  /* Fond verdâtre sombre pour faire ressortir le blanc */
+  background: #040c07;
   border-radius: 9% / 13%;
 }
 
@@ -57,10 +57,10 @@
   max-width: none !important;
   max-height: none !important;
   vertical-align: top;
-  background: #06100a;
+  background: #040c07;
 }
 
-/* Teinte phosphore verdâtre (contraste un peu relevé) */
+/* Teinte phosphore très légère (évite de griser le blanc) */
 .crt-frame__phosphor {
   pointer-events: none;
   position: absolute;
@@ -69,9 +69,9 @@
   background:
     radial-gradient(
       72% 68% at 50% 48%,
-      rgba(95, 175, 65, 0.16) 0%,
-      rgba(40, 95, 35, 0.08) 50%,
-      rgba(6, 24, 10, 0.12) 100%
+      rgba(95, 175, 65, 0.05) 0%,
+      rgba(40, 95, 35, 0.025) 50%,
+      rgba(6, 24, 10, 0.05) 100%
     );
   mix-blend-mode: screen;
 }
@@ -83,12 +83,12 @@
   z-index: 2;
   background: repeating-linear-gradient(
     to bottom,
-    rgba(150, 220, 120, 0.05) 0,
-    rgba(150, 220, 120, 0.05) 1px,
-    rgba(0, 18, 6, 0.4) 1px,
-    rgba(0, 18, 6, 0.4) 3px
+    rgba(180, 230, 160, 0.03) 0,
+    rgba(180, 230, 160, 0.03) 1px,
+    rgba(0, 18, 6, 0.22) 1px,
+    rgba(0, 18, 6, 0.22) 3px
   );
-  opacity: 0.78;
+  opacity: 0.45;
   mix-blend-mode: multiply;
 }
 
@@ -140,7 +140,7 @@
 
 @media (max-width: 480px) {
   .crt-frame__scanlines {
-    opacity: 0.55;
+    opacity: 0.35;
   }
 }
 

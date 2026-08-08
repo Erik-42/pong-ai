@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react'
 import './CrtRollBand.css'
 
 /**
- * Bande parasite CRT : part d’une position aléatoire (souvent le bas)
+ * Bande parasite CRT : part du bas ou des trois quarts (aléatoire)
  * et remonte avec une légère déformation.
  */
 export default function CrtRollBand() {
@@ -19,15 +19,11 @@ export default function CrtRollBand() {
     let pauseTimer = 0
 
     const pickStart = () => {
-      const r = Math.random()
-      // Souvent depuis le bas, parfois milieu ou plus haut
-      if (r < 0.55) {
-        return 92 + Math.random() * 28
+      // Bas (~100–112 %) ou trois quarts (~72–78 %), au hasard
+      if (Math.random() < 0.5) {
+        return 100 + Math.random() * 12
       }
-      if (r < 0.82) {
-        return 48 + Math.random() * 38
-      }
-      return 18 + Math.random() * 28
+      return 72 + Math.random() * 6
     }
 
     const startRoll = () => {

@@ -133,7 +133,13 @@ export function drawSquareScore(
   if (glow) {
     ctx.save()
     ctx.shadowColor = CRT_PHOSPHOR_BRIGHT_HALO
-    ctx.shadowBlur = 16
+    ctx.shadowBlur = 28
+    for (const ch of text) {
+      drawDigit(ctx, ch, x, y, cell, gap)
+      x += digitW + spacing
+    }
+    ctx.shadowBlur = 14
+    x = centerX - totalW / 2
     for (const ch of text) {
       drawDigit(ctx, ch, x, y, cell, gap)
       x += digitW + spacing
