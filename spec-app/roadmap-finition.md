@@ -2,7 +2,7 @@
 
 **Objectif** : livrer un produit jouable de bout en bout en production sur `https://pong-ai.basillecorp.dev`  
 **État actuel** : Phases 0–7 livrées. Phase 6 validée (DNS VPS + smoke HTTPS OK, 6 août 2026). Phase 8 = backlog évolutions.  
-**Dernière mise à jour** : 7 août 2026
+**Dernière mise à jour** : 8 août 2026
 
 ---
 
@@ -31,9 +31,11 @@ Un utilisateur peut :
 | **6** | Déploiement production ✅ | Haute | 1–2 j | Phases 0–5 |
 | **7** | Polish optionnel ✅ | Basse | backlog | Après MVP |
 | **8** | Évolutions post-MVP | Backlog | à prioriser | Après phase 7 |
+| **9** | Mobile (layout + contrôles) | Haute | 2–4 j | Après MVP / polish jeu |
 
 **Total MVP livrable (phases 0→6)** : environ **7–12 jours** de travail concentré.  
-**Post-MVP (phase 8)** : idées produit à prioriser (i18n, spectateurs, séries, tournois, IA LLM, streaming).
+**Post-MVP (phase 8)** : idées produit à prioriser (i18n, spectateurs, séries, tournois, IA LLM, streaming).  
+**Mobile (phase 9)** : mise en page smartphone + contrôles tactiles dédiés.
 
 ---
 
@@ -207,6 +209,30 @@ Idées produit au-delà du MVP livré. À prioriser au cas par cas (pas d’ordr
 
 ### Conformité & consentement
 - [ ] Modale cookies : demander l’avis / le consentement de l’utilisateur (accepter / refuser / personnaliser), mémoriser le choix, lien vers la politique de confidentialité
+
+---
+
+## Phase 9 — Mobile : mise en page et contrôles *(priorité haute)*
+
+Rendre le jeu réellement jouable sur smartphone (pas seulement « responsive par accident »).
+
+### Mise en page mobile
+- [ ] Layout dédié mobile (menu, lobby, partie, résultat, auth)
+- [ ] CRT / canvas adaptés aux petits viewports (safe area, portrait / paysage)
+- [ ] Boutons et zones tactiles ≥ 44px, sans chevauchement
+- [ ] Validation iOS Safari + Android Chrome
+
+### Contrôles mobile (spécifiques tactile)
+- [ ] Boutons on-screen haut / bas pour la raquette (et pause si besoin)
+- [ ] Contrôle tactile direct : glisser / suivre le doigt pour déplacer la raquette
+- [ ] 1 doigt = joueur local ; bloquer le scroll pendant le match
+- [ ] Feedback pressed/active des touches, cohérent avec le look CRT
+- [ ] Pas de conflit avec le clavier desktop (W/S, flèches, espace inchangés)
+
+### Critère de terminé
+- [ ] Une partie PvIA / démo jouable entièrement au doigt
+- [ ] Layout stable pendant le match (pas de zoom / jitter)
+- [ ] Aucune régression des contrôles clavier desktop
 
 ### Définition de terminé (par item)
 Chaque case cochée doit avoir : parcours UI jouable, API / persistance si besoin, et smoke manuel documenté.

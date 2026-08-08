@@ -9,7 +9,7 @@ export function blitCrtBarrel(
   height: number,
   strength = 0.16
 ) {
-  dest.fillStyle = '#0a130c'
+  dest.fillStyle = '#06100a'
   dest.fillRect(0, 0, width, height)
 
   const slices = 72

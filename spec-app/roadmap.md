@@ -102,11 +102,31 @@ Livrer un Pong web multijoueur temps réel, avec comptes utilisateurs, classemen
 - [x] Build et lint passent en local.
 - [ ] Déploiement **production** opérationnel et **smoké** de bout en bout.
 
+## Milestone 8 - Mobile : mise en page et contrôles (priorité haute)
+### Livrables — mise en page
+- [ ] Mise en page responsive dédiée mobile (menu, lobby, partie, résultat, auth).
+- [ ] Cadre CRT et canvas adaptés aux petits viewports (safe area, orientation portrait / paysage).
+- [ ] Typo, boutons et espacements touch-friendly (cibles ≥ 44px, pas de chevauchement).
+- [ ] Tests manuels iOS Safari + Android Chrome (viewport, encoches, clavier virtuel).
+
+### Livrables — contrôles mobile uniquement
+- [ ] Boutons on-screen pour contrôler la raquette (haut / bas, éventuellement pause).
+- [ ] Contrôle tactile direct de la raquette (glisser / suivre le doigt sur l’écran).
+- [ ] Mapping clair : 1 doigt = raquette du joueur local ; pas de conflit avec le scroll de page.
+- [ ] Feedback visuel des touches tactiles (pressed / active) sans casser le look CRT.
+- [ ] Désactivation ou adaptation du clavier quand l’UI tactile est active (éviter double input).
+
+### Définition de terminé
+- [ ] Une partie PvIA / démo est jouable entièrement au doigt sur smartphone.
+- [ ] La mise en page mobile reste lisible et stable pendant le match (pas de zoom / jitter layout).
+- [ ] Aucune régression desktop clavier (W/S, flèches, espace).
+
 ## Dépendances critiques
 1. [x] Auth et schéma base avant les routes de scores et historique (structure prête).
 2. [x] Moteur serveur avant la synchronisation temps réel complète (code présent).
 3. [ ] Temps réel + client synchronisé avant validation définitive du mode PvP.
 4. [ ] Données persistées en environnement réel avant leaderboard « prod ».
+5. [ ] Milestone 4 / UX jeu stable avant peaufinage mobile (layout + contrôles tactiles).
 
 ## Critères de validation finaux
 - [x] Création de compte et connexion fonctionnelles (en local / avec DB configurée).
@@ -117,3 +137,4 @@ Livrer un Pong web multijoueur temps réel, avec comptes utilisateurs, classemen
 - [x] Historique + highscores: **API + déclenchement fin de partie côté client** (à valider avec DB réelle).
 - [x] Application **buildable** (`next build` OK).
 - [ ] Application déployée et **smokée** en **production** sur `https://pong-ai.basillecorp.dev` (parcours auth + matchs + scores).
+- [ ] Expérience **mobile** : layout dédié + contrôles tactiles (boutons + glisser) validés.
