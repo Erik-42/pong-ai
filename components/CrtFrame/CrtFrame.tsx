@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import CrtRollBand from '@/components/CrtRollBand/CrtRollBand'
 import './CrtFrame.css'
 
 type CrtFrameProps = {
@@ -19,7 +20,7 @@ export default function CrtFrame({ children, className }: CrtFrameProps) {
           <div className="crt-frame__content">{children}</div>
           <div className="crt-frame__phosphor" aria-hidden="true" />
           <div className="crt-frame__scanlines" aria-hidden="true" />
-          <div className="crt-frame__roll" aria-hidden="true" />
+          <CrtRollBand />
           <div className="crt-frame__grain" aria-hidden="true" />
           <div className="crt-frame__vignette" aria-hidden="true" />
           <div className="crt-frame__glass-edge" aria-hidden="true" />

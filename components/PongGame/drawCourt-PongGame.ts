@@ -3,12 +3,12 @@
  */
 
 import {
-  CRT_PHOSPHOR_HALO,
-  CRT_PHOSPHOR_INK,
+  CRT_PHOSPHOR_BRIGHT,
+  CRT_PHOSPHOR_BRIGHT_HALO,
 } from '@/lib/court-layout'
 
-const HALO_COLOR = CRT_PHOSPHOR_HALO
-const INK = CRT_PHOSPHOR_INK
+const HALO_COLOR = CRT_PHOSPHOR_BRIGHT_HALO
+const INK = CRT_PHOSPHOR_BRIGHT
 
 /** Rectangle blanc avec léger halo phosphorescent. */
 export function drawHaloRect(

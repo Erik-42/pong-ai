@@ -50,7 +50,7 @@ export function drawParticles(
 ) {
   for (const p of particles) {
     const alpha = Math.max(0, p.life)
-    ctx.fillStyle = `rgba(198,240,160,${alpha})`
+    ctx.fillStyle = `rgba(247,255,242,${alpha})`
     ctx.fillRect(
       Math.round(p.x),
       Math.round(p.y),
