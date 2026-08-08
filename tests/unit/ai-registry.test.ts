@@ -55,7 +55,7 @@ describe('getAIMove', () => {
         baseContext({
           ball: { x: 80, y: 520, vx: -2, vy: 0, radius: 8 },
           paddle: { y: 40, width: 12, height: 100, speed: 6 },
-          targetX: 36,
+          targetX: 48,
         })
       )
       const u = getAIMove(
@@ -63,7 +63,7 @@ describe('getAIMove', () => {
         baseContext({
           ball: { x: 80, y: 40, vx: -2, vy: 0, radius: 8 },
           paddle: { y: 420, width: 12, height: 100, speed: 6 },
-          targetX: 36,
+          targetX: 48,
         })
       )
       expect([-1, 0, 1]).toContain(d)
