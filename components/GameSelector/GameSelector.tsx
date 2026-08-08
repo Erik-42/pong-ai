@@ -536,7 +536,7 @@ export default function GameSelector() {
                 className="game-selector__button game-selector__button--demo-hero"
                 onClick={() => void handleStartGame('ai-auto')}
               >
-                Démo Auto
+                Mode Démo
               </button>
             </div>
           ) : null}
@@ -581,17 +581,9 @@ export default function GameSelector() {
                 <button
                   type="button"
                   className="game-selector__button"
-                  onClick={() => void handleStartGame('player-vs-player')}
+                  onClick={() => void handleStartGame('ai-auto')}
                 >
-                  Joueur vs Joueur
-                </button>
-
-                <button
-                  type="button"
-                  className="game-selector__button"
-                  onClick={() => void handleStartGame('player-vs-ai')}
-                >
-                  Joueur vs IA
+                  Mode Démo
                 </button>
 
                 <button
@@ -605,25 +597,19 @@ export default function GameSelector() {
                 <button
                   type="button"
                   className="game-selector__button"
-                  onClick={() => void handleStartGame('ai-auto')}
+                  onClick={() => void handleStartGame('player-vs-ai')}
                 >
-                  Démo Auto
+                  Joueur vs IA
                 </button>
-              </div>
-            ) : null}
 
-            <div className="game-selector__menu">
-              <button
-                type="button"
-                className="game-selector__button"
-                disabled={scoresLoading !== null}
-                onClick={() => void openLeaderboard()}
-              >
-                {scoresLoading === 'leaderboard'
-                  ? 'Chargement…'
-                  : 'Voir highscores'}
-              </button>
-              {status === 'authenticated' ? (
+                <button
+                  type="button"
+                  className="game-selector__button"
+                  onClick={() => void handleStartGame('player-vs-player')}
+                >
+                  Joueur vs Joueur
+                </button>
+
                 <button
                   type="button"
                   className="game-selector__button"
@@ -632,10 +618,34 @@ export default function GameSelector() {
                 >
                   {scoresLoading === 'results'
                     ? 'Chargement…'
-                    : 'Voir mes résultats'}
+                    : 'Mes résultats'}
                 </button>
-              ) : null}
-            </div>
+
+                <button
+                  type="button"
+                  className="game-selector__button"
+                  disabled={scoresLoading !== null}
+                  onClick={() => void openLeaderboard()}
+                >
+                  {scoresLoading === 'leaderboard'
+                    ? 'Chargement…'
+                    : 'Highscores'}
+                </button>
+              </div>
+            ) : (
+              <div className="game-selector__menu">
+                <button
+                  type="button"
+                  className="game-selector__button"
+                  disabled={scoresLoading !== null}
+                  onClick={() => void openLeaderboard()}
+                >
+                  {scoresLoading === 'leaderboard'
+                    ? 'Chargement…'
+                    : 'Highscores'}
+                </button>
+              </div>
+            )}
 
             <div className="game-selector__menu game-selector__menu--settings">
               <Link
