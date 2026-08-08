@@ -10,4 +10,4 @@ export const COURT_PAD_Y = 10
 export const COURT_SCORE_TOP = 48
 export const COURT_LINE_GAP = 52
 /** Intensité de la compression verticale aux bords (raquettes / coins TV). */
-export const CRT_BARREL_STRENGTH = 0.14
+export const CRT_BARREL_STRENGTH = 0.11

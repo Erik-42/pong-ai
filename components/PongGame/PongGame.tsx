@@ -39,8 +39,8 @@ import {
 } from '@/components/PongGame/game-fx-PongGame'
 import {
   drawCenterDivider,
+  drawCrtPaddle,
   drawGoalFlash,
-  drawHaloRect,
   drawSquareBall,
   resetBallTrail,
   type GoalFlash,
@@ -119,20 +119,24 @@ function drawServerFrame(
   const leftX = COURT_PAD_X
   const rightX = live.width - COURT_PAD_X - live.paddles.right.width
 
-  drawHaloRect(
+  drawCrtPaddle(
     bufferCtx,
     leftX,
     live.paddles.left.y,
     live.paddles.left.width,
     live.paddles.left.height,
+    'left',
+    h,
     12
   )
-  drawHaloRect(
+  drawCrtPaddle(
     bufferCtx,
     rightX,
     live.paddles.right.y,
     live.paddles.right.width,
     live.paddles.right.height,
+    'right',
+    h,
     12
   )
 

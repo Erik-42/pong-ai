@@ -25,6 +25,82 @@ export function drawHaloRect(
 }
 
 /**
+ * Décalage horizontal dû à la courbure CRT (0 au centre, positif vers les coins).
+ * Les deux bords de la raquette prennent le même décalage → épaisseur constante.
+ */
+function crtCornerShift(py: number, canvasHeight: number) {
+  const cy = canvasHeight / 2
+  const ny = (py - cy) / cy
+  const a = Math.abs(ny)
+  if (a < 0.35) {
+    return 0
+  }
+  // Montée douce près des coins uniquement
+  const t = (a - 0.35) / 0.65
+  return 14 * t * t
+}
+
+/**
+ * Raquette de largeur constante qui se courbe pour suivre le verre CRT aux coins
+ * (pas d’amincissement : tout le rectangle se déforme).
+ */
+export function drawCrtPaddle(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  side: 'left' | 'right',
+  canvasHeight: number,
+  blur = 12
+) {
+  const steps = Math.max(8, Math.ceil(h / 6))
+  const outer: Array<{ x: number; y: number }> = []
+  const inner: Array<{ x: number; y: number }> = []
+  let maxShift = 0
+
+  for (let i = 0; i <= steps; i += 1) {
+    const py = y + (h * i) / steps
+    const shift = crtCornerShift(py, canvasHeight)
+    maxShift = Math.max(maxShift, shift)
+    if (side === 'left') {
+      outer.push({ x: x + shift, y: py })
+      inner.push({ x: x + w + shift, y: py })
+    } else {
+      outer.push({ x: x + w - shift, y: py })
+      inner.push({ x: x - shift, y: py })
+    }
+  }
+
+  if (maxShift < 0.35) {
+    drawHaloRect(ctx, x, y, w, h, blur)
+    return
+  }
+
+  const fillPath = () => {
+    ctx.beginPath()
+    ctx.moveTo(outer[0].x, outer[0].y)
+    for (let i = 1; i < outer.length; i += 1) {
+      ctx.lineTo(outer[i].x, outer[i].y)
+    }
+    for (let i = inner.length - 1; i >= 0; i -= 1) {
+      ctx.lineTo(inner[i].x, inner[i].y)
+    }
+    ctx.closePath()
+    ctx.fill()
+  }
+
+  ctx.save()
+  ctx.fillStyle = '#fff'
+  ctx.shadowColor = HALO_COLOR
+  ctx.shadowBlur = blur
+  fillPath()
+  ctx.shadowBlur = 0
+  fillPath()
+  ctx.restore()
+}
+
+/**
  * Pointillés verticaux au centre, avec marge haut/bas (comme l’écran CRT).
  */
 export function drawCenterDivider(
