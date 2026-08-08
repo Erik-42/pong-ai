@@ -1,9 +1,9 @@
 {
   "/play/page": "app/play/page.js",
   "/page": "app/page.js",
+  "/api/games/[id]/route": "app/api/games/[id]/route.js",
+  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js",
   "/api/ai/stats/route": "app/api/ai/stats/route.js",
   "/api/presence/route": "app/api/presence/route.js",
-  "/api/activity/route": "app/api/activity/route.js",
-  "/api/games/route": "app/api/games/route.js",
-  "/api/games/[id]/route": "app/api/games/[id]/route.js"
+  "/api/activity/route": "app/api/activity/route.js"
 }
