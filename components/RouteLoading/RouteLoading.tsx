@@ -1,5 +1,3 @@
-'use client'
-
 import './RouteLoading.css'
 
 type RouteLoadingProps = {

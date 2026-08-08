@@ -12,50 +12,51 @@ import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import { pickDemoAiPair } from '@/lib/demo-ai-pair'
 import './GameSelector.css'
 
-const screenLoading = (
-  <p className="game-selector__loading" role="status">
-    Chargement…
-  </p>
-)
+function ScreenLoading() {
+  return (
+    <p className="game-selector__loading" role="status">
+      Chargement…
+    </p>
+  )
+}
 
+function AsidePlaceholder() {
+  return (
+    <div className="game-selector__aside-placeholder" aria-hidden="true" />
+  )
+}
+
+/** Jeu lourd (canvas / Pusher) — chargé uniquement en partie. */
 const PongGame = dynamic(() => import('@/components/PongGame/PongGame'), {
   ssr: false,
-  loading: () => screenLoading,
+  loading: ScreenLoading,
 })
 
 const Lobby = dynamic(() => import('@/components/Lobby/Lobby'), {
-  loading: () => screenLoading,
+  loading: ScreenLoading,
 })
 
 const AiMatchSetup = dynamic(
   () => import('@/components/AiMatchSetup/AiMatchSetup'),
-  { loading: () => screenLoading }
+  { loading: ScreenLoading }
 )
 
 const PlayerVsAiSetup = dynamic(
   () => import('@/components/PlayerVsAiSetup/PlayerVsAiSetup'),
-  { loading: () => screenLoading }
+  { loading: ScreenLoading }
 )
 
 const MatchResult = dynamic(() => import('@/components/MatchResult/MatchResult'), {
-  loading: () => screenLoading,
+  loading: ScreenLoading,
 })
 
 const Stats = dynamic(() => import('@/components/Stats/Stats'), {
-  ssr: false,
-  loading: () => (
-    <div className="game-selector__aside-placeholder" aria-hidden="true" />
-  ),
+  loading: AsidePlaceholder,
 })
 
 const LiveActivity = dynamic(
   () => import('@/components/LiveActivity/LiveActivity'),
-  {
-    ssr: false,
-    loading: () => (
-      <div className="game-selector__aside-placeholder" aria-hidden="true" />
-    ),
-  }
+  { loading: AsidePlaceholder }
 )
 
 type GameMode = PongApiMode
