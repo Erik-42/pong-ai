@@ -115,17 +115,36 @@ function perfectMove(context: AIMoveContext) {
   return predictiveMove(context)
 }
 
-export function getAIMove(aiType: AIType, context: AIMoveContext): number {
+export function getAIMove(
+  aiType: AIType,
+  context: AIMoveContext,
+  options?: { demoChaos?: boolean }
+): number {
+  let direction = 0
   switch (aiType) {
     case 'random':
-      return randomMove(context)
+      direction = randomMove(context)
+      break
     case 'chaser':
-      return chaserMove(context)
+      direction = chaserMove(context)
+      break
     case 'predictive':
-      return predictiveMove(context)
+      direction = predictiveMove(context)
+      break
     case 'perfect':
-      return perfectMove(context)
+      direction = perfectMove(context)
+      break
     default:
-      return 0
+      direction = 0
   }
+
+  // Démo : erreurs volontaires pour que chaque camp puisse gagner.
+  if (options?.demoChaos && Math.random() < 0.11) {
+    if (direction === 0) {
+      return Math.random() < 0.5 ? 1 : -1
+    }
+    return -direction
+  }
+
+  return direction
 }

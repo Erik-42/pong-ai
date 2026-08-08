@@ -1,6 +1,6 @@
 import {
-  CRT_PHOSPHOR_HALO,
-  CRT_PHOSPHOR_INK,
+  CRT_PHOSPHOR_BRIGHT,
+  CRT_PHOSPHOR_BRIGHT_HALO,
 } from '@/lib/court-layout'
 
 /**
@@ -129,10 +129,10 @@ export function drawSquareScore(
   let x = centerX - totalW / 2
   const y = top
 
-  ctx.fillStyle = CRT_PHOSPHOR_INK
+  ctx.fillStyle = CRT_PHOSPHOR_BRIGHT
   if (glow) {
     ctx.save()
-    ctx.shadowColor = CRT_PHOSPHOR_HALO
+    ctx.shadowColor = CRT_PHOSPHOR_BRIGHT_HALO
     ctx.shadowBlur = 16
     for (const ch of text) {
       drawDigit(ctx, ch, x, y, cell, gap)

@@ -12,10 +12,10 @@ export const COURT_LINE_GAP = 52
 /** Intensité de la compression verticale aux bords (raquettes / coins TV). */
 export const CRT_BARREL_STRENGTH = 0.11
 
-/** Phosphore P1 — fond verdâtre léger, encre presque blanche. */
+/** Phosphore P1 — fond verdâtre léger, éléments de jeu presque blancs. */
 export const CRT_PHOSPHOR_BG = '#0a130c'
-export const CRT_PHOSPHOR_INK = '#f2fbe8'
-export const CRT_PHOSPHOR_HALO = 'rgba(230, 250, 210, 0.65)'
-/** Encre un peu plus blanche pour raquettes / balle / ligne centrale. */
-export const CRT_PHOSPHOR_BRIGHT = '#f7fff2'
-export const CRT_PHOSPHOR_BRIGHT_HALO = 'rgba(245, 255, 235, 0.72)'
+export const CRT_PHOSPHOR_INK = '#fafef6'
+export const CRT_PHOSPHOR_HALO = 'rgba(250, 255, 245, 0.7)'
+/** Encre très claire pour raquettes / balle / ligne / scores. */
+export const CRT_PHOSPHOR_BRIGHT = '#fcfffa'
+export const CRT_PHOSPHOR_BRIGHT_HALO = 'rgba(255, 255, 255, 0.78)'

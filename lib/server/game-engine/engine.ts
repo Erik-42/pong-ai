@@ -165,12 +165,16 @@ export class GameEngine {
 
       const paddle = state.paddles[side]
       const targetX = side === 'left' ? COURT_PAD_X : state.width - COURT_PAD_X
-      const direction = getAIMove(config.aiType, {
-        ball: state.ball,
-        paddle,
-        canvasHeight: state.height,
-        targetX,
-      })
+      const direction = getAIMove(
+        config.aiType,
+        {
+          ball: state.ball,
+          paddle,
+          canvasHeight: state.height,
+          targetX,
+        },
+        { demoChaos: state.mode === 'ai-auto' }
+      )
 
       state.inputs[side].up = direction < 0
       state.inputs[side].down = direction > 0

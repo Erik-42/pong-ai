@@ -15,6 +15,7 @@ import BrandTitle from '@/components/BrandTitle/BrandTitle'
 import PongGame from '@/components/PongGame/PongGame'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import Stats from '@/components/Stats/Stats'
+import { pickDemoAiPair } from '@/lib/demo-ai-pair'
 import './GameSelector.css'
 
 type GameMode = PongApiMode
@@ -22,10 +23,11 @@ type Screen = 'menu' | 'lobby' | 'ai-setup' | 'pvia-setup' | 'game' | 'result'
 
 function mapModeToPongProps(mode: GameMode) {
   if (mode === 'ai-auto') {
+    const pair = pickDemoAiPair()
     return {
       mode: 'ai-vs-ai' as const,
-      player1AI: 'chaser',
-      player2AI: 'predictive',
+      player1AI: pair.player1AI,
+      player2AI: pair.player2AI,
     }
   }
   if (mode === 'ai-vs-ai') {
@@ -138,7 +140,7 @@ export default function GameSelector() {
 
     const body =
       mode === 'ai-auto'
-        ? { mode, player1AI: 'chaser', player2AI: 'predictive' }
+        ? { mode, ...pickDemoAiPair() }
         : { mode, player1AI: player1AI, player2AI: player2AI }
 
     const response = await fetch('/api/games', {
@@ -271,8 +273,7 @@ export default function GameSelector() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         mode: 'ai-auto',
-        player1AI: 'chaser',
-        player2AI: 'predictive',
+        ...pickDemoAiPair(),
       }),
     })
     const errJson = await response.json().catch(() => ({}))
@@ -472,7 +473,7 @@ export default function GameSelector() {
     const { mode: pongMode, player1AI: p1, player2AI: p2 } = mapModeToPongProps(gameMode)
     const resolvedP1 =
       gameMode === 'ai-auto'
-        ? 'chaser'
+        ? p1
         : gameMode === 'ai-vs-ai'
           ? player1AI
           : gameMode === 'player-vs-ai'
@@ -480,7 +481,7 @@ export default function GameSelector() {
             : 'player'
     const resolvedP2 =
       gameMode === 'ai-auto'
-        ? 'predictive'
+        ? p2
         : gameMode === 'ai-vs-ai' || gameMode === 'player-vs-ai'
           ? player2AI
           : 'player'
