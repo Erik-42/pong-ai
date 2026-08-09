@@ -12,6 +12,7 @@ import { useFitCanvas } from '@/components/PongGame/useFitCanvas-PongGame'
 import { drawSquareScore } from '@/components/PongGame/drawSquareScore-PongGame'
 import { usePlayingShell } from '@/components/PongGame/usePlayingShell-PongGame'
 import FullscreenToggle from '@/components/FullscreenToggle/FullscreenToggle'
+import ConfirmDialog from '@/components/ConfirmDialog/ConfirmDialog'
 import {
   applyKeyEvent,
   applyTouchDirection,
@@ -224,6 +225,7 @@ export default function PongGame({
   const rootRef = useRef<HTMLDivElement>(null)
   const playersRef = useRef<HTMLDivElement>(null)
   const [isPaused, setIsPaused] = useState(false)
+  const [leaveOpen, setLeaveOpen] = useState(false)
   const [demoRestarting, setDemoRestarting] = useState(false)
   const [shareCopied, setShareCopied] = useState(false)
   const isPausedRef = useRef(false)
@@ -686,6 +688,26 @@ export default function PongGame({
     }
   }
 
+  const requestLeave = () => {
+    const status = match?.status ?? liveRef.current?.status
+    if (!status || status === 'finished') {
+      onGameEnd()
+      return
+    }
+    setLeaveOpen(true)
+    setIsPaused(true)
+  }
+
+  const cancelLeave = () => {
+    setLeaveOpen(false)
+    setIsPaused(false)
+  }
+
+  const confirmLeave = () => {
+    setLeaveOpen(false)
+    onGameEnd()
+  }
+
   const isWaitingForOpponent = Boolean(
     match?.status === 'waiting' && apiMode === 'player-vs-player'
   )
@@ -722,7 +744,7 @@ export default function PongGame({
     <div ref={rootRef} className="pong-game">
       <div className="pong-game__header">
         <div className="pong-game__header-actions">
-          <button type="button" className="pong-game__back-button" onClick={onGameEnd}>
+          <button type="button" className="pong-game__back-button" onClick={requestLeave}>
             Retour au menu
           </button>
           {onRestartDemo ? (
@@ -787,7 +809,7 @@ export default function PongGame({
           gameId={gameId}
           shareCopied={shareCopied}
           onCopyLink={() => void handleCopyShareLink()}
-          onBack={onGameEnd}
+          onBack={requestLeave}
         />
       ) : null}
       {showErrorPanel ? (
@@ -844,6 +866,16 @@ export default function PongGame({
           </div>
         ) : null}
       </div>
+
+      <ConfirmDialog
+        open={leaveOpen}
+        title="Quitter la partie"
+        message="Voulez-vous vraiment quitter la partie en cours ?"
+        cancelLabel="Annuler"
+        confirmLabel="OK"
+        onCancel={cancelLeave}
+        onConfirm={confirmLeave}
+      />
     </div>
   )
 }
