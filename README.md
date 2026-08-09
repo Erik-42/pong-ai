@@ -100,8 +100,9 @@ BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod
 - **Frontend** : `Next.js` (App Router), React, TypeScript.
 - **Backend** : API routes Next.js (même processus Node en prod avec `next start`).
 - **Realtime** : **Pusher** (optionnel) + **polling HTTP** en filet. Socket.io n’est pas utilisé. Voir `docs/api-access.md`.
-- **Polish** : thèmes Classic/Light, sons/particules, matchmaking, pages légales — voir phase 7 dans `spec-app/roadmap-finition.md`.
-- **Évolutions** : IA LLM, i18n EN, spectateurs, revanche, best-of-3, tournois, streaming, thèmes/styles de jeu, bonus & effets — phase 8 dans `spec-app/roadmap-finition.md`.
+- **Polish** : thèmes Classic/Light, sons/particules, matchmaking, pages légales — voir phase 7 dans `spec-app/roadmap.md`.
+- **Évolutions** : IA LLM, i18n EN, spectateurs, revanche, best-of-3, tournois, streaming, thèmes/styles de jeu, bonus & effets, difficulté progressive — phase 8 dans `spec-app/roadmap.md`.
+- **Mobile** : layout + contrôles tactiles — phase 9 dans `spec-app/roadmap.md`.
 - **Données** : Prisma + PostgreSQL (persistences utilisateurs/matchs/scores).
 - **Styles** : CSS par composant avec convention BEM.
 - **IA** : registre de comportements IA côté moteur de jeu.

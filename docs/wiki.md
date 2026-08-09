@@ -45,4 +45,4 @@ Contrôles : **W/S** (gauche), **flèches** (droite), **Espace** pause.
 | `docs/smoke-prod.md` | Smoke HTTPS prod |
 | `docs/redis-store.md` | Store partagé multi-workers |
 | `docs/vercel-preview.md` | Limites preview Vercel |
-| `spec-app/roadmap-finition.md` | Phases de finition |
+| `spec-app/roadmap.md` | Roadmap unique (phases 0–9) |

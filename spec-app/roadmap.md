@@ -1,140 +1,286 @@
-# Roadmap - Pong AI (Next.js + TypeScript)
+# Roadmap — Pong AI
 
-## Objectif produit
-Livrer un Pong web multijoueur temps réel, avec comptes utilisateurs, classement, historique des matchs, modes IA complets, et rendu visuel fidèle au Pong original.
+**Objectif** : Pong web multijoueur temps réel (comptes, classement, historique, modes IA, rendu rétro), jouable de bout en bout sur `https://pong-ai.basillecorp.dev`.
 
-**Référence d’architecture** : déploiement **production** sur serveur dédié (Node long-running, même processus ou services co-localisés), domaine cible `https://pong-ai.basillecorp.dev`.  
-**Vercel** : uniquement **environnement de test / démo optionnel**, sans piloter les choix techniques.
+**État actuel** : Phases 0–7 livrées. Phase 6 validée (DNS VPS + smoke HTTPS OK, 6 août 2026). Phase 8 = backlog évolutions. Phase 9 = mobile (partiellement avancée : boutons tactiles haut/bas).  
+**Dernière mise à jour** : 9 août 2026  
+**Fichier unique** : ce document est la **seule** source de vérité roadmap du projet.
+
+---
+
+## Critères de « projet terminé »
+
+Un utilisateur peut :
+
+1. Créer un compte et se connecter
+2. Jouer **PvIA / IAvIA / démo** avec état serveur cohérent
+3. Jouer **PvP en ligne** (2 navigateurs, même match)
+4. Voir résultat, historique et leaderboard après redémarrage serveur
+5. Accéder à l’app en HTTPS sur le domaine de prod, smoke-testée
+6. (Cible) Jouer confortablement sur **mobile** (layout + contrôles tactiles)
+
+---
 
 ## Contraintes techniques
-- [x] Frontend + backend: `Next.js` + `TypeScript`
-- [x] Temps réel: `Pusher` (bibliothèques + helpers présents ; **pas encore câblé au gameplay**) — en prod, **WebSocket maison** ou Pusher restent possibles selon l’implémentation finale
-- [x] Base de données: PostgreSQL + `Prisma` (schéma + client ; **migrations / instance à fournir**)
-- [x] Authentification: `Auth.js/NextAuth` (credentials)
-- [x] Cible production: serveur dédié (Node), `npm run build && npm run start` (ou équivalent PM2/Docker)
-- [x] Convention UI: BEM + composants réutilisables + CSS local au composant (sur les écrans / composants actuels)
 
-## Stratégie d'environnement
-- [x] `Production` (objectif): serveur dédié, processus stable, état de match **cohérent** (mémoire partagée ou Redis si plusieurs workers).
-- [ ] `Production`: runbook détaillé (build, variables, HTTPS, PostgreSQL, sauvegardes, `pong-ai.basillecorp.dev`).
-- [x] `Domaine production cible`: `https://pong-ai.basillecorp.dev`
-- [ ] `Test optionnel`: Vercel ou preview — **hors périmètre de conception** ; sert seulement à une démo rapide si besoin.
-- [x] Code et config restent **portables** (pas de dépendance obligatoire à un hébergeur précis).
+- [x] Frontend + backend : `Next.js` + `TypeScript`
+- [x] Temps réel : **Pusher + polling HTTP** (fallback) — pas de Socket.io
+- [x] Base de données : PostgreSQL + `Prisma`
+- [x] Authentification : Auth.js / NextAuth (credentials)
+- [x] Production : serveur dédié (Node, PM2, Nginx, TLS), `npm run build && next start`
+- [x] Convention UI : BEM + composants réutilisables + CSS local au composant
+- [x] Domaine prod : `https://pong-ai.basillecorp.dev`
+- [x] Code portable (pas de dépendance obligatoire à un hébergeur précis)
+- [x] Preview Vercel : optionnel / démo uniquement (`docs/vercel-preview.md`)
 
-## Milestone 1 - Fondations data + auth (priorité haute)
+---
+
+## Vue d’ensemble
+
+| Phase | Nom | Priorité | Statut | Dépend de |
+|-------|-----|----------|--------|-----------|
+| **0** | Correctifs sync (Pusher + fallback) | Critique | ✅ | — |
+| **1** | PvP en ligne (lobby + join) | Critique | ✅ | Phase 0 |
+| **2** | UX match & post-match | Haute | ✅ | Phase 1 |
+| **3** | Sécurité & nettoyage | Haute | ✅ | Phase 1 |
+| **4** | Persistance validée | Moyenne | ✅ | Phase 1 |
+| **5** | Qualité (tests) | Moyenne | ✅ | Phases 0–1 |
+| **6** | Déploiement production | Haute | ✅ | Phases 0–5 |
+| **7** | Polish optionnel | Basse | ✅ | Après MVP |
+| **8** | Évolutions post-MVP | Backlog | ⏳ | Après phase 7 |
+| **9** | Mobile (layout + contrôles) | Haute | ⏳ | Après MVP / polish jeu |
+
+**MVP (phases 0→6)** : livré et smoké en prod.  
+**Suite** : phase 9 (mobile) en priorité haute ; phase 8 au cas par cas.
+
+---
+
+## Phase 0 — Correctifs sync temps réel *(critique)* ✅
+
+Sans ça, Pusher configuré peut bloquer le canvas sur « Chargement… ».
+
 ### Livrables
-- [x] Schéma Prisma stable (`User`, `Game`, `GameParticipant`, `LeaderboardEntry`, enums).
-- [x] Endpoints d'auth: inscription (`/api/auth/register`), connexion / session (`NextAuth`).
-- [x] Hash mot de passe (`bcrypt`) + validation payloads (`zod`).
-- [ ] Protection **exhaustive** des routes API sensibles (inventaire + règles métier pour `games`, etc.).
+- [x] Dans `useLiveMatch` : `channel.bind('state:update', …)` sur l’événement publié par le serveur
+- [x] Fetch initial `GET /api/games/[id]` même si Pusher est actif (snapshot au mount)
+- [x] Garder le **polling** comme filet si Pusher absent ou déconnecté
+- [x] Message d’erreur clair si ni Pusher ni API ne répondent
+- [x] Vérifier que `broadcastMatchUpdate` et le nom d’événement client sont alignés (`lib/realtime/match-channel.ts`)
 
 ### Définition de terminé
-- [x] Un utilisateur peut créer un compte et se connecter (UI + API).
-- [x] Les sessions sont valides et persistées (JWT + `SessionProvider`).
-- [x] Les routes privées refusent les accès non authentifiés (ex. `/api/results`).
+- [x] Avec et sans variables Pusher, une partie créée via le menu affiche et met à jour le canvas.
+- [x] Les inputs clavier mettent à jour l’état serveur visible à l’écran.
 
-## Milestone 2 - Moteur de jeu serveur autoritaire (priorité haute)
+---
+
+## Phase 1 — PvP en ligne *(critique)* ✅
+
 ### Livrables
-- [x] Moteur backend: boucle de tick, collisions, score, fin de partie (`lib/server/game-engine`).
-- [x] Registre IA modulaires: `random`, `chaser`, `predictive`, `perfect` (côté serveur).
-- [x] Gestion des états de match: `waiting`, `playing`, `finished` (store + types).
-- [x] API de contrôle: créer partie, rejoindre, envoyer input, tick, fin (`PUT /api/games/[id]`).
+- [x] Lobby / liste des parties ouvertes (`GET /api/games?openLobbies=1` + `lobbies[]`)
+- [x] Action **Créer** (hôte, statut `waiting`)
+- [x] Action **Rejoindre** (adversaire, `PUT` join → `playing`)
+- [x] Partage simple : copier l’ID / lien `?gameId=…`
+- [x] Les deux clients s’abonnent au même match et rendent le même état
+- [x] Inputs croisés visibles (gauche ↔ droite)
+- [x] Fin de partie + persist pour les deux joueurs (idempotent)
 
 ### Définition de terminé
-- [ ] Le serveur est la **seule** source de vérité pendant une partie en ligne (aujourd’hui le canvas joue encore en local).
-- [x] Les modes IA côté **client** (`AIController`) produisent des comportements distincts.
+- [x] Deux navigateurs (deux comptes) jouent la même partie en quasi temps réel.
+- [x] Scores et vainqueur cohérents des deux côtés.
 
-## Milestone 3 - Temps réel et synchronisation (priorité haute)
+---
+
+## Phase 2 — UX match & post-match *(haute)* ✅
+
 ### Livrables
-- [x] Intégration Pusher (serveur + client) — **code présent**.
-- [ ] Abonnement client aux channels par partie + **rendu du jeu** à partir des mises à jour réseau.
-- [ ] Gestion client des inputs clavier **envoyés au serveur** + application des états reçus.
-- [ ] Fallback lisible et testé si les variables d'environnement temps réel manquent.
+- [x] Écran / composant **Résultat** dédié (scores, vainqueur, durée, CTA)
+- [x] Flux clair : menu → lobby → match → résultat → menu / rejouer
+- [x] États UI : chargement, attente adversaire, erreur réseau, déconnexion
+- [x] Confirmation avant quitter une partie en cours (Annuler / OK)
+- [x] BEM + CSS local (`MatchResult`, `MatchStatus`, `ConfirmDialog`, …)
 
 ### Définition de terminé
-- [ ] Deux clients voient le même match en quasi temps réel.
-- [ ] Les actions joueur sont visibles côté adversaire.
+- [x] Aucune rupture de navigation après une partie (PvP ou PvIA).
+- [x] L’utilisateur comprend toujours où il est et quoi faire ensuite.
 
-## Milestone 4 - Frontend jeu et UX rétro (priorité haute)
+---
+
+## Phase 3 — Sécurité & nettoyage *(haute)* ✅
+
 ### Livrables
-- [x] Composants principaux: menu (`GameSelector`), jeu (`PongGame`), stats (`Stats`).
-- [x] BEM + CSS local sur ces composants (+ pages auth dans `globals.css`).
-- [ ] Refonte complète: lobby dédié, écran match, **écran résultat** (au-delà de panneaux dans le menu).
-- [x] Rendu canvas rétro: fond noir, éléments blancs, style Pong classique.
+- [x] Inventaire des routes API (`docs/api-access.md`)
+- [x] Protéger `DELETE` / `finish` (participants) ; lobbies auth ; user sans `passwordHash`
+- [x] Middleware NextAuth léger
+- [x] Retirer **Socket.io** ; realtime = Pusher + polling (documenté)
+- [x] Fallback physique locale retiré ; `gameId` obligatoire dans `PongGame`
 
 ### Définition de terminé
-- [x] L'expérience visuelle du canvas est cohérente avec Pong original.
-- [ ] Navigation complète sans rupture UX (flux post-match, retours, états chargement/erreur partout).
+- [x] Les actions non authentifiées / non autorisées sont refusées de façon prévisible.
+- [x] Une seule stratégie realtime documentée.
 
-## Milestone 5 - Modes de jeu complets (priorité haute)
+---
+
+## Phase 4 — Persistance validée *(moyenne)* ✅
+
 ### Livrables
-- [ ] `player-vs-player` (**2 humains en ligne**, 2 navigateurs synchronisés).
-- [x] `player-vs-ai` (humain contre IA sélectionnée) — **local canvas**.
-- [x] `ai-vs-ai` (choix IA gauche et IA droite) — **local canvas**.
-- [x] `ai-auto` (application contre elle-même, mode démo) — **local canvas**.
+- [x] `npm run db:setup` / Postgres healthy + partie de bout en bout
+- [x] Historique (`/api/results`) et leaderboard après redémarrage Node
+- [x] Stats IA (`/api/ai/stats`) avec matchs IAvIA
+- [x] Jeu de données de smoke : `npm run smoke:persistence` (`docs/smoke-persistence.md`)
 
 ### Définition de terminé
-- [x] Les 4 modes sont accessibles depuis le menu.
-- [x] Chaque mode aboutit à une partie jouable **en local**.
-- [ ] PvP humain vs humain **validé en ligne** (même état serveur pour les deux).
+- [x] Les scores survivent à un redémarrage complet (Next).
+- [x] Le classement reflète les matchs joués (smoke + relecture Prisma).
 
-## Milestone 6 - Scores, historique, leaderboard (priorité moyenne)
+---
+
+## Phase 5 — Qualité / tests *(moyenne)* ✅
+
 ### Livrables
-- [x] Persistance de fin de match (statut, scores, gagnant, durée — via API `finish`).
-- [x] Historique utilisateur (`GET /api/results` + bouton menu).
-- [x] Leaderboard global utilisateurs (`GET /api/leaderboard` + bouton menu).
-- [x] Statistiques IA vs IA (`GET /api/ai/stats` agrégé depuis la base).
+- [x] Runner **Vitest** (`vitest.config.ts`)
+- [x] Tests unitaires : moteur, IA, schémas Zod (`tests/unit/`)
+- [x] Tests d’intégration API : register → login → create → input → finish
+- [x] Scripts `npm test` / `npm run test:unit` / `npm run test:watch`
+- [x] Checklist alignée (`spec-app/Checklist de Test.md`)
 
 ### Définition de terminé
-- [ ] Les résultats sont visibles après redémarrage **avec base PostgreSQL migrée et alimentée** (à valider sur environnement réel).
-- [ ] Le classement reflète correctement les résultats **sur données réelles** (jeux de test + vérif manuelle).
+- [x] CI locale : `lint` + `test` + `build` passent.
+- [x] Régressions moteur / auth / zod couvertes.
 
-## Milestone 7 - Qualité, tests, déploiement (priorité haute)
+---
+
+## Phase 6 — Déploiement production *(haute)* ✅
+
 ### Livrables
-- [ ] Tests unitaires (moteur + IA).
-- [ ] Tests d'intégration API (auth + games).
-- [x] Documentation `.env` partielle (`README`: `DATABASE_URL`, `NEXTAUTH_SECRET`, clés Pusher).
-- [x] Vérification `npm run lint` + `npm run build` (build OK ; Prisma 5 + `dynamic = force-dynamic` sur les routes concernées).
-- [ ] Guide de déploiement **production** (serveur dédié : Node, HTTPS, PostgreSQL, variables, smoke tests, `pong-ai.basillecorp.dev`).
-- [ ] (Optionnel) Note courte « preview Vercel » sans en faire un prérequis produit.
+- [x] Runbook : [`docs/runbook-production.md`](../docs/runbook-production.md) + templates `deploy/`
+- [x] Variables prod documentées (`.env.example`, `deploy/env.production.example`)
+- [x] Script smoke : `npm run smoke:prod` (`docs/smoke-prod.md`)
+- [x] `README.md` : lien runbook + état déploiement
+- [x] **Cutover VPS** : DNS `pong-ai.basillecorp.dev` → VPS (Nginx + TLS + PM2)
+- [x] Smoke HTTPS vert (`SMOKE_PROD_OK`)
+- [x] PvP join API validé en prod
 
 ### Définition de terminé
-- [x] Build et lint passent en local.
-- [ ] Déploiement **production** opérationnel et **smoké** de bout en bout.
+- [x] Domaine public stable ; smoke auth + matchs + scores OK.
 
-## Milestone 8 - Mobile : mise en page et contrôles (priorité haute)
-### Livrables — mise en page
-- [ ] Mise en page responsive dédiée mobile (menu, lobby, partie, résultat, auth).
-- [ ] Cadre CRT et canvas adaptés aux petits viewports (safe area, orientation portrait / paysage).
-- [ ] Typo, boutons et espacements touch-friendly (cibles ≥ 44px, pas de chevauchement).
-- [ ] Tests manuels iOS Safari + Android Chrome (viewport, encoches, clavier virtuel).
+---
 
-### Livrables — contrôles mobile uniquement
-- [ ] Boutons on-screen pour contrôler la raquette (haut / bas, éventuellement pause).
-- [ ] Contrôle tactile direct de la raquette (glisser / suivre le doigt sur l’écran).
-- [ ] Mapping clair : 1 doigt = raquette du joueur local ; pas de conflit avec le scroll de page.
-- [ ] Feedback visuel des touches tactiles (pressed / active) sans casser le look CRT.
-- [ ] Désactivation ou adaptation du clavier quand l’UI tactile est active (éviter double input).
+## Phase 7 — Polish optionnel *(backlog)* ✅
 
-### Définition de terminé
-- [ ] Une partie PvIA / démo est jouable entièrement au doigt sur smartphone.
-- [ ] La mise en page mobile reste lisible et stable pendant le match (pas de zoom / jitter layout).
-- [ ] Aucune régression desktop clavier (W/S, flèches, espace).
+- [x] Redis / store partagé : **documenté** (`docs/redis-store.md`) — mémoire + 1 process reste le défaut
+- [x] Interpolation / prédiction client : `PongGame` / smoother
+- [x] Matchmaking automatique : file `/api/matchmaking` + bouton lobby
+- [x] Sons / particules rétro (toggle Sons ON/OFF)
+- [x] Thèmes charte : Classic / Light (`ThemeToggle`, `data-theme`)
+- [x] Pages légales : `/legal/cgu`, `/legal/confidentialite` + footer
+- [x] Preview Vercel documentée : `docs/vercel-preview.md`
+- [x] Optimisations chargement menu (`/play` code-split, modales ouvertes immédiatement, `loading.tsx`)
 
-## Dépendances critiques
-1. [x] Auth et schéma base avant les routes de scores et historique (structure prête).
-2. [x] Moteur serveur avant la synchronisation temps réel complète (code présent).
-3. [ ] Temps réel + client synchronisé avant validation définitive du mode PvP.
-4. [ ] Données persistées en environnement réel avant leaderboard « prod ».
-5. [ ] Milestone 4 / UX jeu stable avant peaufinage mobile (layout + contrôles tactiles).
+---
 
-## Critères de validation finaux
-- [x] Création de compte et connexion fonctionnelles (en local / avec DB configurée).
-- [ ] PvP temps réel entre deux utilisateurs connectés.
-- [x] PvIA fonctionnel avec IA sélectionnable (canvas local).
-- [x] IAvsIA fonctionnel avec sélection IA1/IA2 (canvas local).
-- [x] Mode auto fonctionnel.
-- [x] Historique + highscores: **API + déclenchement fin de partie côté client** (à valider avec DB réelle).
-- [x] Application **buildable** (`next build` OK).
-- [ ] Application déployée et **smokée** en **production** sur `https://pong-ai.basillecorp.dev` (parcours auth + matchs + scores).
-- [ ] Expérience **mobile** : layout dédié + contrôles tactiles (boutons + glisser) validés.
+## Phase 8 — Évolutions post-MVP *(backlog)*
+
+Idées produit au-delà du MVP. À prioriser au cas par cas (pas d’ordre figé).
+
+### IA & contenu
+- [ ] Brancher des IA externes (LLM / agents) : ChatGPT, Gemini, DeepSeek, etc. (API + personas / niveaux, quotas, coûts)
+- [ ] Version anglaise de l’interface (i18n FR/EN, sélecteur de langue, pages légales traduites)
+
+### Spectateurs & défis
+- [ ] Regarder les parties des autres (mode spectateur live, liste des matchs en cours)
+- [ ] Défier / prendre le vainqueur d’une partie (file « roi de la colline »)
+- [ ] Demander la revanche à son adversaire (invite post-match acceptée / refusée)
+
+### Formats compétitifs
+- [ ] Séries en trois matchs (best-of-3)
+- [ ] Organiser des tournois (brackets, inscription, progression, podium)
+
+### Streaming
+- [ ] Diffuser sur Twitch et d’autres plateformes (overlay / OBS, clés API, branding match)
+
+### Personnalisation & gameplay
+- [ ] Changer le thème et le style du jeu (skins terrain / raquettes / balle, palettes rétro)
+- [ ] Bonus et effets spéciaux en partie (power-ups : accélération, taille raquette, multi-balles, etc.)
+- [ ] **Difficulté progressive pendant l’échange** (autorité serveur) :
+  - [ ] Après un délai configurable sans point, réduire la longueur des deux raquettes
+  - [ ] En parallèle, accélérer la vitesse de la balle
+  - [ ] Répéter le cycle (raquettes encore plus courtes + balle plus rapide) à intervalle régulier tant qu’aucun point n’est marqué
+  - [ ] Au point marqué : reset longueur des raquettes + vitesse de balle aux valeurs normales pour l’échange suivant
+  - [ ] Sync client (rendu + physique) cohérente PvP / PvIA / IAvIA / démo ; plafonds min/max pour rester jouable
+
+### Conformité & consentement
+- [ ] Modale cookies : consentement (accepter / refuser / personnaliser), mémoriser le choix, lien confidentialité
+
+---
+
+## Phase 9 — Mobile : mise en page et contrôles *(priorité haute)*
+
+Rendre le jeu réellement jouable sur smartphone.
+
+### Mise en page mobile
+- [ ] Layout dédié mobile (menu, lobby, partie, résultat, auth)
+- [ ] CRT / canvas adaptés aux petits viewports (safe area, portrait / paysage)
+- [ ] Boutons et zones tactiles ≥ 44px, sans chevauchement
+- [ ] Validation iOS Safari + Android Chrome
+- [x] Page d’accueil centrée sur mobile (hero CRT + bloc CTA)
+
+### Contrôles mobile (spécifiques tactile)
+- [x] Boutons on-screen haut / bas pour la raquette (sous le CRT, style phosphore)
+- [ ] Contrôle tactile direct : glisser / suivre le doigt pour déplacer la raquette
+- [ ] 1 doigt = joueur local ; bloquer le scroll pendant le match
+- [x] Feedback pressed/active des touches, cohérent avec le look CRT
+- [x] Pas de conflit avec le clavier desktop (W/S, flèches, espace inchangés)
+
+### Critère de terminé
+- [ ] Une partie PvIA / démo jouable entièrement au doigt
+- [ ] Layout stable pendant le match (pas de zoom / jitter)
+- [ ] Aucune régression des contrôles clavier desktop
+
+---
+
+## Ordre d’exécution recommandé
+
+```text
+0 Sync → 1 PvP → 2 UX → 3 Sécu → 4 Persist → 5 Tests → 6 Prod → 7 Polish  ✅
+                                                                              ↓
+                                                         9 Mobile (priorité) + 8 Évolutions (backlog)
+```
+
+---
+
+## Fondations livrées (ex-milestones 1–7)
+
+Synthèse de l’ancienne roadmap « milestones » — tout ce qui suit est **déjà en place** (détail dans les phases 0–7 ci-dessus) :
+
+| Ancien jalon | Contenu | Statut |
+|--------------|---------|--------|
+| M1 Fondations data + auth | Prisma, register, NextAuth, bcrypt, zod | ✅ |
+| M2 Moteur serveur | Tick, collisions, IA, store match, API games | ✅ |
+| M3 Temps réel | Pusher + polling, inputs serveur, rendu sync | ✅ (phase 0–1) |
+| M4 Frontend rétro | Menu, canvas CRT, BEM | ✅ (+ résultat phase 2) |
+| M5 Modes de jeu | PvP, PvIA, IAvIA, démo | ✅ |
+| M6 Scores / leaderboard | finish, results, leaderboard, stats IA | ✅ (phase 4) |
+| M7 Qualité & déploiement | Vitest, runbook, smoke prod | ✅ (phases 5–6) |
+
+---
+
+## Risques & décisions
+
+| Risque | Impact | Mitigation |
+|--------|--------|------------|
+| Pusher mal configuré en prod | PvP dégradé | Polling fallback toujours actif |
+| Store match en mémoire + multi-instances | États divergents | 1 process Node en MVP, ou Redis (`docs/redis-store.md`) |
+| Doc hors sujet / doublons roadmap | Confusion priorités | **Ce fichier seul** |
+
+**Décision MVP** : Pusher + polling, un seul process Node, Postgres. Pas de Socket.io.
+
+---
+
+## Suivi
+
+Cocher les cases au fur et à mesure. Après chaque avancée significative, mettre à jour :
+
+1. **Ce fichier** (`spec-app/roadmap.md`)
+2. `spec-app/Checklist de Test.md`
+3. `README.md` si le parcours utilisateur change
+
+> Note : `spec-app/cahier des charges/roadmap-v2.md` appartient à un autre produit (Easy-Novels) — **hors scope** Pong AI.
