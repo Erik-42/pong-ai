@@ -1,6 +1,7 @@
 # PostgreSQL dédié au développement local (pong-ai).
 # Démarrage : npm run db:up
 # Arrêt      : npm run db:down
+# Bind 127.0.0.1 uniquement — ne pas exposer Postgres sur le LAN.
 
 services:
   postgres:
@@ -8,15 +9,15 @@ services:
     container_name: pong-ai-postgres
     restart: unless-stopped
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
-      POSTGRES_USER: leonard
-      POSTGRES_PASSWORD: Ellington-42
+      POSTGRES_USER: pong
+      POSTGRES_PASSWORD: change-me-local
       POSTGRES_DB: pong_ai
     volumes:
       - pong_ai_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U leonard -d pong_ai"]
+      test: ["CMD-SHELL", "pg_isready -U pong -d pong_ai"]
       interval: 3s
       timeout: 5s
       retries: 30

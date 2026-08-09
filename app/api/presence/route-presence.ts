@@ -2,36 +2,68 @@ import { NextResponse } from 'next/server'
 import { getAuthSession } from '@/lib/server/session'
 import { touchPresence, listOnlineUsers } from '@/lib/server/presence/store'
 import { prisma } from '@/lib/server/prisma'
+import { clientIp, rateLimit } from '@/lib/server/http/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
 /**
  * POST /api/presence — heartbeat joueur connecté.
- * GET /api/presence — liste des joueurs en ligne.
+ * GET /api/presence — liste des joueurs en ligne (auth requise).
  */
-export async function POST() {
-  const session = await getAuthSession()
-  if (!session?.user?.id) {
-    return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
-  }
+export async function POST(request: Request) {
+  try {
+    const session = await getAuthSession()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
+    }
 
-  let username = session.user.name?.trim() || ''
-  if (!username) {
-    const user = await prisma.user.findUnique({
-      where: { id: session.user.id },
-      select: { username: true },
-    })
-    username = user?.username ?? 'Joueur'
-  }
+    const ip = clientIp(request)
+    const limited = rateLimit(`presence:${ip}`, 120, 60 * 1000)
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Trop de requêtes.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(limited.retryAfterSec) },
+        }
+      )
+    }
 
-  touchPresence(session.user.id, username)
-  return NextResponse.json({ ok: true })
+    let username = session.user.name?.trim() || ''
+    if (!username) {
+      const user = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { username: true },
+      })
+      username = user?.username ?? 'Joueur'
+    }
+
+    touchPresence(session.user.id, username)
+    return NextResponse.json({ ok: true })
+  } catch {
+    return NextResponse.json(
+      { error: 'Impossible de mettre à jour la présence.' },
+      { status: 500 }
+    )
+  }
 }
 
 export async function GET() {
-  const online = listOnlineUsers().map((u) => ({
-    userId: u.userId,
-    username: u.username,
-  }))
-  return NextResponse.json({ online })
+  try {
+    const session = await getAuthSession()
+    if (!session?.user?.id) {
+      return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
+    }
+
+    const online = listOnlineUsers().map((u) => ({
+      userId: u.userId,
+      username: u.username,
+    }))
+    return NextResponse.json({ online })
+  } catch {
+    return NextResponse.json(
+      { error: 'Impossible de lister les joueurs en ligne.' },
+      { status: 500 }
+    )
+  }
 }

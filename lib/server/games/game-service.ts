@@ -198,6 +198,21 @@ export async function createGame(
   const leftIsAi = leftKind === 'ai'
   const rightIsAi = rightKind === 'ai'
 
+  // Anti-DoS : plafond de démos IA anonymes simultanées (landing).
+  if (!userId && leftIsAi && rightIsAi) {
+    const aiLive = matchStore
+      .list()
+      .filter(
+        (m) =>
+          m.left.kind === 'ai' &&
+          m.right.kind === 'ai' &&
+          m.status !== 'finished'
+      )
+    if (aiLive.length >= 25) {
+      return err(503, 'Trop de parties démo en cours. Réessaie dans un instant.')
+    }
+  }
+
   const dbMode = modeMap[mode]
   const initialStatus =
     mode === 'player-vs-player' ? GameStatus.WAITING : GameStatus.PLAYING

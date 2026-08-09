@@ -17,10 +17,16 @@ export function tickMatch(gameId: string): void {
   }
 
   if (live.status === 'finished') {
-    void persistFinishedMatch(live)
+    void persistFinishedMatch(live).catch(() => {
+      /* best-effort : le ticker ne doit pas planter */
+    })
     broadcastCounters.delete(gameId)
     if (pusherServer) {
-      void broadcastMatchUpdate(gameId, { match: live, finished: true })
+      void broadcastMatchUpdate(gameId, { match: live, finished: true }).catch(
+        () => {
+          /* Pusher optionnel */
+        }
+      )
     }
     return
   }
@@ -32,6 +38,8 @@ export function tickMatch(gameId: string): void {
   const n = (broadcastCounters.get(gameId) ?? 0) + 1
   broadcastCounters.set(gameId, n)
   if (n % BROADCAST_EVERY_N_TICKS === 0) {
-    void broadcastMatchUpdate(gameId, { match: live })
+    void broadcastMatchUpdate(gameId, { match: live }).catch(() => {
+      /* Pusher optionnel */
+    })
   }
 }

@@ -26,8 +26,8 @@ export default function Stats() {
       const response = await fetch('/api/ai/stats')
       const data = await response.json()
       setStats(data.stats)
-    } catch (error) {
-      console.error('Error fetching stats:', error)
+    } catch {
+      /* panneau masqué si l’API échoue */
     } finally {
       setIsLoading(false)
     }

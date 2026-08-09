@@ -20,6 +20,7 @@ const AI_LABELS: Record<string, string> = {
 }
 
 export type ActivityPlaying = {
+  /** Clé d’affichage uniquement — pas un id de partie utilisable. */
   id: string
   modeLabel: string
   leftLabel: string
@@ -60,10 +61,13 @@ function sideLabel(
 }
 
 /**
- * Snapshot public : parties live, lobbies ouverts, joueurs connectés.
- * Les démos (ai-auto) sont exclues du panneau et purgées si abandonnées.
+ * Snapshot activité live.
+ * - Les id de parties « en cours » ne sont pas exposés (anti-énumération / anti-triche).
+ * - Les lobbies (id) et la présence détaillée exigent un viewer authentifié.
  */
-export async function getLiveActivity(): Promise<LiveActivityPayload> {
+export async function getLiveActivity(
+  viewerUserId?: string | null
+): Promise<LiveActivityPayload> {
   purgeStaleMatches()
 
   const liveMatches = matchStore.list()
@@ -87,8 +91,9 @@ export async function getLiveActivity(): Promise<LiveActivityPayload> {
 
   const usernames = new Map(users.map((u) => [u.id, u.username]))
 
-  const playing: ActivityPlaying[] = playingLive.map((match) => ({
-    id: match.id,
+  // Id opaque d’affichage (pas le CUID de partie).
+  const playing: ActivityPlaying[] = playingLive.map((match, index) => ({
+    id: `p-${index}-${match.mode}-${match.score.left}-${match.score.right}`,
     modeLabel: MODE_LABELS[match.mode] ?? match.mode,
     leftLabel: sideLabel(match.left, usernames),
     rightLabel: sideLabel(match.right, usernames),
@@ -96,20 +101,25 @@ export async function getLiveActivity(): Promise<LiveActivityPayload> {
     scoreRight: match.score.right,
   }))
 
-  const lobbiesResult = await listOpenLobbies()
-  const waiting: ActivityWaiting[] = lobbiesResult.ok
-    ? lobbiesResult.data.lobbies.map((lobby) => ({
-        id: lobby.id,
-        hostUsername: lobby.hostUsername,
-        hostUserId: lobby.hostUserId,
-        createdAt: lobby.createdAt.toISOString(),
+  let waiting: ActivityWaiting[] = []
+  if (viewerUserId) {
+    const lobbiesResult = await listOpenLobbies()
+    waiting = lobbiesResult.ok
+      ? lobbiesResult.data.lobbies.map((lobby) => ({
+          id: lobby.id,
+          hostUsername: lobby.hostUsername,
+          hostUserId: lobby.hostUserId,
+          createdAt: lobby.createdAt.toISOString(),
+        }))
+      : []
+  }
+
+  const online = viewerUserId
+    ? listOnlineUsers().map((u) => ({
+        userId: u.userId,
+        username: u.username,
       }))
     : []
-
-  const online = listOnlineUsers().map((u) => ({
-    userId: u.userId,
-    username: u.username,
-  }))
 
   return { playing, waiting, online }
 }

@@ -3,19 +3,27 @@ import { prisma } from '@/lib/server/prisma'
 
 export const dynamic = 'force-dynamic'
 
+/** Classement public (top 20). */
 export async function GET() {
-  const leaderboard = await prisma.leaderboardEntry.findMany({
-    orderBy: [{ points: 'desc' }, { wins: 'desc' }],
-    take: 20,
-    include: {
-      user: {
-        select: {
-          id: true,
-          username: true,
+  try {
+    const leaderboard = await prisma.leaderboardEntry.findMany({
+      orderBy: [{ points: 'desc' }, { wins: 'desc' }],
+      take: 20,
+      include: {
+        user: {
+          select: {
+            id: true,
+            username: true,
+          },
         },
       },
-    },
-  })
+    })
 
-  return NextResponse.json({ leaderboard })
+    return NextResponse.json({ leaderboard })
+  } catch {
+    return NextResponse.json(
+      { error: 'Impossible de charger le classement.' },
+      { status: 500 }
+    )
+  }
 }

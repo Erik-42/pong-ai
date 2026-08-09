@@ -2,17 +2,30 @@ import { hash } from 'bcryptjs'
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { prisma } from '@/lib/server/prisma'
+import { clientIp, rateLimit } from '@/lib/server/http/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
 const registerSchema = z.object({
   username: z.string().trim().min(3).max(20),
-  email: z.string().email(),
-  password: z.string().min(8),
+  email: z.string().email().max(254),
+  password: z.string().min(8).max(128),
 })
 
 export async function POST(request: Request) {
   try {
+    const ip = clientIp(request)
+    const limited = rateLimit(`register:${ip}`, 5, 60 * 60 * 1000)
+    if (!limited.ok) {
+      return NextResponse.json(
+        { error: 'Trop de tentatives. Réessaie plus tard.' },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(limited.retryAfterSec) },
+        }
+      )
+    }
+
     const body = await request.json()
     const parseResult = registerSchema.safeParse(body)
 
@@ -23,7 +36,9 @@ export async function POST(request: Request) {
       )
     }
 
-    const { username, email, password } = parseResult.data
+    const username = parseResult.data.username.trim()
+    const email = parseResult.data.email.toLowerCase().trim()
+    const { password } = parseResult.data
 
     const existingUser = await prisma.user.findFirst({
       where: {
@@ -38,7 +53,7 @@ export async function POST(request: Request) {
       )
     }
 
-    const passwordHash = await hash(password, 10)
+    const passwordHash = await hash(password, 12)
 
     const user = await prisma.user.create({
       data: {
@@ -54,7 +69,7 @@ export async function POST(request: Request) {
     })
 
     return NextResponse.json({ user }, { status: 201 })
-  } catch (error) {
+  } catch {
     return NextResponse.json(
       { error: 'Impossible de créer le compte.' },
       { status: 500 }

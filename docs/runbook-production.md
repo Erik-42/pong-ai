@@ -40,6 +40,8 @@ Copier `deploy/env.production.example` vers `/opt/pong-ai/.env` et remplir :
 
 Ne jamais committer `.env`.
 
+Sécurité (headers, rate-limit, checklist VPS) : **[security-production.md](./security-production.md)**.
+
 ---
 
 ## 3. Déploiement applicatif

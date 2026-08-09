@@ -1,17 +1,17 @@
 import { NextResponse } from 'next/server'
 import { ensureMatchTickerStarted } from '@/lib/server/game-engine/auto-tick'
 import { getLiveActivity } from '@/lib/server/games/activity'
+import { getAuthSession } from '@/lib/server/session'
 
 export const dynamic = 'force-dynamic'
 
 ensureMatchTickerStarted()
 
-/**
- * GET /api/activity — parties en cours, en attente, joueurs connectés.
- */
+/** GET /api/activity — panneau « En direct » (lobbies / présence si connecté). */
 export async function GET() {
   try {
-    const activity = await getLiveActivity()
+    const session = await getAuthSession()
+    const activity = await getLiveActivity(session?.user?.id)
     return NextResponse.json(activity)
   } catch {
     return NextResponse.json(

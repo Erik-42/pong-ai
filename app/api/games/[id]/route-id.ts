@@ -9,25 +9,60 @@ import {
 
 export const dynamic = 'force-dynamic'
 
-/** Snapshot live : id opaque (UUID) ; pas de passwordHash dans la réponse. */
+function isHumanMatch(live: {
+  left: { kind: string; userId?: string | null }
+  right: { kind: string; userId?: string | null }
+}) {
+  return live.left.kind === 'human' || live.right.kind === 'human'
+}
+
+function isParticipant(
+  live: {
+    left: { userId?: string | null }
+    right: { userId?: string | null }
+  },
+  userId: string
+) {
+  return live.left.userId === userId || live.right.userId === userId
+}
+
+/** Snapshot live — parties avec humains : réservées aux participants. */
 export async function GET(
   _request: Request,
   { params }: { params: { id: string } }
 ) {
-  // Relance le ticker si le heartbeat est mort (HMR / next dev).
-  ensureMatchTickerStarted()
-  const result = await getGameById(params.id)
-  if (!result.ok) {
+  try {
+    ensureMatchTickerStarted()
+    const session = await getAuthSession()
+    const result = await getGameById(params.id)
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.message },
+        { status: result.status }
+      )
+    }
+
+    const live = result.data.liveMatch
+    if (live && isHumanMatch(live)) {
+      const uid = session?.user?.id
+      if (!uid || !isParticipant(live, uid)) {
+        return NextResponse.json(
+          { error: 'Match réservé aux participants.' },
+          { status: 403 }
+        )
+      }
+    }
+
+    return NextResponse.json({
+      game: result.data.game,
+      liveMatch: live,
+    })
+  } catch {
     return NextResponse.json(
-      { error: result.message },
-      { status: result.status }
+      { error: 'Impossible de charger la partie.' },
+      { status: 500 }
     )
   }
-
-  return NextResponse.json({
-    game: result.data.game,
-    liveMatch: result.data.liveMatch,
-  })
 }
 
 export async function PUT(
@@ -35,7 +70,6 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
-    // Relance le ticker si le heartbeat est mort (HMR / next dev).
     ensureMatchTickerStarted()
     const session = await getAuthSession()
     const body = await request.json()
@@ -64,14 +98,21 @@ export async function DELETE(
   _request: Request,
   { params }: { params: { id: string } }
 ) {
-  const session = await getAuthSession()
-  const result = await deleteGame(params.id, session?.user?.id)
-  if (!result.ok) {
+  try {
+    const session = await getAuthSession()
+    const result = await deleteGame(params.id, session?.user?.id)
+    if (!result.ok) {
+      return NextResponse.json(
+        { error: result.message },
+        { status: result.status }
+      )
+    }
+
+    return NextResponse.json({ message: result.data.message })
+  } catch {
     return NextResponse.json(
-      { error: result.message },
-      { status: result.status }
+      { error: 'Impossible de supprimer la partie.' },
+      { status: 500 }
     )
   }
-
-  return NextResponse.json({ message: result.data.message })
 }
