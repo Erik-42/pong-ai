@@ -479,11 +479,26 @@ export default function PongGame({
     let lastSentAt = 0
     let inFlight = false
     let pending = false
+    let stopped = false
     /** ~30 Hz max — assez pour le paddle, évite la saturation navigateur. */
     const SYNC_MS = 33
+    let intervalId = 0
+
+    const stop = () => {
+      stopped = true
+      pending = false
+      if (intervalId) {
+        window.clearInterval(intervalId)
+        intervalId = 0
+      }
+    }
 
     const flush = () => {
-      if (isPausedRef.current) {
+      if (stopped || isPausedRef.current) {
+        return
+      }
+      if (liveRef.current?.status === 'finished') {
+        stop()
         return
       }
       const { up, down } = readInputForSide(
@@ -496,8 +511,7 @@ export default function PongGame({
         paddleY !== null &&
         (last.paddleY === null || Math.abs(paddleY - last.paddleY) >= 0.5)
       const changed = up !== last.up || down !== last.down || yChanged
-      const dueSync = Date.now() - lastSentAt >= SYNC_MS
-      if (!changed && !dueSync) {
+      if (!changed) {
         pending = false
         return
       }
@@ -505,9 +519,14 @@ export default function PongGame({
         pending = true
         return
       }
+      const now = Date.now()
+      if (now - lastSentAt < SYNC_MS) {
+        pending = true
+        return
+      }
 
       last = { up, down, paddleY }
-      lastSentAt = Date.now()
+      lastSentAt = now
       pending = false
       inFlight = true
       void fetch(`/api/games/${gameId}`, {
@@ -521,20 +540,33 @@ export default function PongGame({
           ...(paddleY !== null ? { paddleY } : {}),
         }),
       })
+        .then((res) => {
+          // Match disparu / accès refusé : arrêter la sync (évite une boucle 404).
+          if (
+            res.status === 404 ||
+            res.status === 401 ||
+            res.status === 403
+          ) {
+            stop()
+          }
+        })
         .catch(() => {
           /* sync best-effort — ne pas injecter la réponse dans liveRef
              (updatedAt sans mouvement de balle = saccades). */
         })
         .finally(() => {
           inFlight = false
-          if (pending) {
+          if (!stopped && pending) {
             pending = false
-            flush()
+            window.setTimeout(flush, 0)
           }
         })
     }
 
     const onKey = () => {
+      if (stopped) {
+        return
+      }
       pending = true
       // Laisser l’autre handler mettre à jour keysRef avant lecture.
       window.requestAnimationFrame(() => {
@@ -543,13 +575,13 @@ export default function PongGame({
     }
     window.addEventListener('keydown', onKey)
     window.addEventListener('keyup', onKey)
-    const id = window.setInterval(flush, SYNC_MS)
+    intervalId = window.setInterval(flush, SYNC_MS)
     return () => {
+      stop()
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('keyup', onKey)
-      window.clearInterval(id)
     }
-  }, [gameId, humanSide, soloHuman])
+  }, [gameId, humanSide, soloHuman, liveRef])
 
   useEffect(() => {
     if (!match || match.status !== 'finished') {

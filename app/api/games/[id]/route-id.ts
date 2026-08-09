@@ -35,6 +35,8 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
+    // Relance le ticker si le heartbeat est mort (HMR / next dev).
+    ensureMatchTickerStarted()
     const session = await getAuthSession()
     const body = await request.json()
     const result = await updateGame(params.id, body, session?.user?.id)
