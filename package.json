@@ -17,6 +17,7 @@
     "db:logs": "docker compose logs -f postgres",
     "db:migrate": "prisma migrate deploy",
     "db:setup": "npm run db:up && npm run db:migrate",
+    "admin:ensure": "node scripts/ensure-admin.cjs",
     "smoke:persistence": "node scripts/smoke-persistence.cjs",
     "smoke:prod": "node scripts/smoke-prod.cjs"
   },

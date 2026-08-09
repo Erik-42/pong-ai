@@ -2,6 +2,7 @@ import type { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { compare } from 'bcryptjs'
 import { z } from 'zod'
+import { UserRole } from '@prisma/client'
 import { prisma } from '@/lib/server/prisma'
 import { rateLimit } from '@/lib/server/http/rate-limit'
 
@@ -47,7 +48,7 @@ export const authOptions: NextAuthOptions = {
 
           const { password } = parseResult.data
           const user = await prisma.user.findUnique({ where: { email } })
-          if (!user) {
+          if (!user || user.blockedAt) {
             return null
           }
 
@@ -60,6 +61,7 @@ export const authOptions: NextAuthOptions = {
             id: user.id,
             email: user.email,
             name: user.username,
+            role: user.role,
           }
         } catch {
           // Ne jamais révéler la cause (énumération / panne DB).
@@ -69,24 +71,36 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, user, trigger }) {
+    async jwt({ token, user }) {
       if (user) {
         token.sub = user.id
         if (user.name) token.name = user.name
         if (user.email) token.email = user.email
+        const role = (user as { role?: UserRole }).role
+        if (role) {
+          token.role = role
+        }
       }
 
-      // Ne jamais faire confiance au payload client : recharger depuis la DB.
-      if (trigger === 'update' && token.sub) {
+      // Sync rôle / blocage depuis la DB à chaque refresh de token.
+      if (token.sub) {
         try {
           const dbUser = await prisma.user.findUnique({
             where: { id: token.sub },
-            select: { username: true, email: true },
+            select: {
+              username: true,
+              email: true,
+              role: true,
+              blockedAt: true,
+            },
           })
-          if (dbUser) {
-            token.name = dbUser.username
-            token.email = dbUser.email
+          if (!dbUser || dbUser.blockedAt) {
+            return { ...token, sub: undefined, role: undefined, blocked: true }
           }
+          token.name = dbUser.username
+          token.email = dbUser.email
+          token.role = dbUser.role
+          token.blocked = false
         } catch {
           /* conserve le token actuel */
         }
@@ -95,13 +109,18 @@ export const authOptions: NextAuthOptions = {
       return token
     },
     async session({ session, token }) {
-      if (session.user && token.sub) {
+      if (session.user && token.sub && !token.blocked) {
         session.user.id = token.sub
         if (typeof token.name === 'string') {
           session.user.name = token.name
         }
         if (typeof token.email === 'string') {
           session.user.email = token.email
+        }
+        if (token.role === UserRole.ADMIN || token.role === UserRole.PLAYER) {
+          session.user.role = token.role
+        } else {
+          session.user.role = UserRole.PLAYER
         }
       }
       return session

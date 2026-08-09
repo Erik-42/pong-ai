@@ -50,6 +50,14 @@
   box-sizing: border-box;
 }
 
+.settings-page__section--danger {
+  border-color: color-mix(in srgb, var(--color-error) 55%, var(--color-line));
+}
+
+.settings-page__section--danger .settings-page__section-title {
+  color: var(--color-error);
+}
+
 .settings-page__section-title {
   margin: 0 0 1rem;
   font-family: var(--font-press-start), 'Press Start 2P', monospace;
@@ -85,6 +93,11 @@
   margin-top: 0.5rem;
   width: 100%;
   min-width: 0;
+}
+
+.settings-page__actions--inline {
+  margin-top: 1rem;
+  justify-content: flex-start;
 }
 
 .settings-page__back {

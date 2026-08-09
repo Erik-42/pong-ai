@@ -34,11 +34,14 @@ Copier `deploy/env.production.example` vers `/opt/pong-ai/.env` et remplir :
 | `DATABASE_URL` | Oui | PostgreSQL Prisma |
 | `NEXTAUTH_URL` | Oui | `https://pong-ai.basillecorp.dev` |
 | `NEXTAUTH_SECRET` | Oui | Secret ≥ 32 caractères (`openssl rand -base64 32`) |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Oui (admin) | Compte admin — `npm run admin:ensure` après migrate |
 | `NODE_ENV` | Oui | `production` |
 | `PORT` | Non | Port local Node (défaut `3010` dans les exemples) |
 | `PUSHER_*` / `NEXT_PUBLIC_PUSHER_*` | Non | Realtime ; sans elles → polling HTTP |
 
 Ne jamais committer `.env`.
+
+Après `npx prisma migrate deploy` : `npm run admin:ensure` pour créer / mettre à jour le compte admin, puis connexion sur `/login` et accès via **Paramètres → Administration** (`/admin`).
 
 Sécurité (headers, rate-limit, checklist VPS) : **[security-production.md](./security-production.md)**.
 

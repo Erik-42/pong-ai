@@ -38,6 +38,11 @@ export function touchPresence(userId: string, username: string) {
   })
 }
 
+/** Retire un joueur de la présence (déconnexion / suppression de compte). */
+export function clearPresence(userId: string) {
+  presenceMap.delete(userId)
+}
+
 export function listOnlineUsers(): PresenceEntry[] {
   purgeStale()
   return Array.from(presenceMap.values()).sort((a, b) =>

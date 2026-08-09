@@ -45,6 +45,7 @@ Complète le [runbook](./runbook-production.md).
    - Rotation périodique de `NEXTAUTH_SECRET` (invalide les sessions).
    - Scanner dépendances (`npm audit`, Dependabot) et images Docker.
    - Ne pas exposer d’outil d’admin sans auth forte (2FA / VPN).
+   - Compte admin : `ADMIN_EMAIL` / `ADMIN_PASSWORD` forts + `npm run admin:ensure` ; URL `/admin` non indexée.
 
 ## Ce qui reste volontairement ouvert
 

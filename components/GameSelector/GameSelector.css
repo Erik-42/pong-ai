@@ -345,6 +345,19 @@
     flex: 1 1 100%;
     max-width: 28rem;
   }
+
+  /* Mobile : En direct au-dessus du menu, Stats en dessous */
+  .game-selector__aside--live {
+    order: 1;
+  }
+
+  .game-selector__main {
+    order: 2;
+  }
+
+  .game-selector__aside--stats {
+    order: 3;
+  }
 }
 
 @media (min-width: 1024px) {

@@ -695,14 +695,16 @@ export default function GameSelector() {
               </div>
             )}
 
-            <div className="game-selector__menu game-selector__menu--settings">
-              <Link
-                className="game-selector__button game-selector__button--settings"
-                href="/settings"
-              >
-                Paramètres
-              </Link>
-            </div>
+            {status === 'authenticated' ? (
+              <div className="game-selector__menu game-selector__menu--settings">
+                <Link
+                  className="game-selector__button game-selector__button--settings"
+                  href="/settings"
+                >
+                  Paramètres
+                </Link>
+              </div>
+            ) : null}
           </div>
 
           <div className="game-selector__aside game-selector__aside--live">

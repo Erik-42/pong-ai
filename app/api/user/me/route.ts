@@ -1,1 +1,1 @@
-export { dynamic, GET, PATCH } from './route-me'
+export { dynamic, GET, PATCH, DELETE } from './route-me'

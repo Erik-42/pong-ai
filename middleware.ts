@@ -2,10 +2,9 @@ import { withAuth } from 'next-auth/middleware'
 import { NextResponse } from 'next/server'
 
 /**
- * Middleware léger :
- * - `/` (landing) et `/play` restent publics
+ * Middleware :
+ * - `/admin` réservé au rôle ADMIN (JWT)
  * - utilisateurs connectés renvoyés hors `/login` et `/register` vers `/play`
- * L’auth stricte des modes de jeu reste côté API + UI.
  */
 export default withAuth(
   function middleware(req) {
@@ -18,12 +17,16 @@ export default withAuth(
   },
   {
     callbacks: {
-      // Ne bloque aucune page : la démo reste accessible anonymement.
-      authorized: () => true,
+      authorized: ({ token, req }) => {
+        if (req.nextUrl.pathname.startsWith('/admin')) {
+          return Boolean(token?.sub) && token?.role === 'ADMIN'
+        }
+        return true
+      },
     },
   }
 )
 
 export const config = {
-  matcher: ['/login', '/register'],
+  matcher: ['/login', '/register', '/admin', '/admin/:path*'],
 }

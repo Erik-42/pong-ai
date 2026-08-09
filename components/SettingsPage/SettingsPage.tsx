@@ -5,13 +5,14 @@ import { useSession } from 'next-auth/react'
 import ThemeToggle from '@/components/ThemeToggle/ThemeToggle'
 import ProfileForm from '@/components/ProfileForm/ProfileForm'
 import PasswordForm from '@/components/PasswordForm/PasswordForm'
+import DeleteAccountForm from '@/components/DeleteAccountForm/DeleteAccountForm'
 import './SettingsPage.css'
 
 /**
- * Page paramètres : thème, profil, mot de passe.
+ * Page paramètres : thème, profil, mot de passe, suppression, lien admin.
  */
 export default function SettingsPage() {
-  const { status } = useSession()
+  const { data: session, status } = useSession()
   const authenticated = status === 'authenticated'
 
   return (
@@ -72,6 +73,44 @@ export default function SettingsPage() {
             </p>
           )}
         </section>
+
+        <section
+          className="settings-page__section settings-page__section--danger"
+          aria-labelledby="settings-delete"
+        >
+          <h2 id="settings-delete" className="settings-page__section-title">
+            Zone dangereuse
+          </h2>
+          {authenticated ? (
+            <DeleteAccountForm />
+          ) : (
+            <p className="settings-page__login-hint">
+              <Link className="settings-page__inline-link" href="/login">
+                Connecte-toi
+              </Link>{' '}
+              pour gérer la suppression de ton compte.
+            </p>
+          )}
+        </section>
+
+        {authenticated && session?.user?.role === 'ADMIN' ? (
+          <section
+            className="settings-page__section"
+            aria-labelledby="settings-admin"
+          >
+            <h2 id="settings-admin" className="settings-page__section-title">
+              Administration
+            </h2>
+            <p className="settings-page__login-hint">
+              Gère les comptes joueurs (blocage, suppression, mots de passe).
+            </p>
+            <div className="settings-page__actions settings-page__actions--inline">
+              <Link className="settings-page__back" href="/admin">
+                Ouvrir l’admin
+              </Link>
+            </div>
+          </section>
+        ) : null}
 
         <div className="settings-page__actions">
           <Link className="settings-page__back" href="/play">

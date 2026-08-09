@@ -1,8 +1,9 @@
 .touch-controls {
-  /* Blanc phosphore — comme raquettes / balle sur le CRT */
+  /* Blanc phosphore — comme raquettes / balle sur le CRT (thème sombre) */
   --touch-ink: #ffffff;
   --touch-glow: rgba(255, 255, 255, 0.45);
   --touch-press: rgba(255, 255, 255, 0.12);
+  --touch-fill: rgba(255, 255, 255, 0.04);
 
   display: none;
   width: 100%;
@@ -17,6 +18,14 @@
   -webkit-user-select: none;
 }
 
+/* Thème clair : même vert que badges / hints hors CRT */
+html[data-theme='light'] .touch-controls {
+  --touch-ink: var(--color-brand-neon);
+  --touch-glow: color-mix(in srgb, var(--color-brand-neon) 35%, transparent);
+  --touch-press: color-mix(in srgb, var(--color-brand-neon) 14%, transparent);
+  --touch-fill: color-mix(in srgb, var(--color-brand-neon) 8%, transparent);
+}
+
 .touch-controls__button {
   flex: 1 1 0;
   display: inline-flex;
@@ -28,7 +37,7 @@
   padding: 0.7rem 0.85rem;
   border: 2px solid var(--touch-ink);
   border-radius: var(--radius-sm);
-  background: rgba(255, 255, 255, 0.04);
+  background: var(--touch-fill);
   color: var(--touch-ink);
   cursor: pointer;
   touch-action: none;
@@ -55,12 +64,12 @@
 
 .touch-controls__button:active:not(:disabled),
 .touch-controls__button--pressed:not(:disabled) {
-  color: #ffffff;
-  border-color: #ffffff;
+  color: var(--touch-ink);
+  border-color: var(--touch-ink);
   background: var(--touch-press);
   box-shadow:
-    0 0 12px rgba(255, 255, 255, 0.65),
-    0 0 28px rgba(255, 255, 255, 0.35);
+    0 0 12px var(--touch-glow),
+    0 0 28px var(--touch-glow);
 }
 
 .touch-controls__icon {
