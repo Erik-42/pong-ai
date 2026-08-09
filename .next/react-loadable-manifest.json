@@ -6,13 +6,6 @@
       "static/chunks/_app-pages-browser_components_AiMatchSetup_AiMatchSetup_tsx.js"
     ]
   },
-  "components/GameSelector/GameSelector.tsx -> @/components/LiveActivity/LiveActivity": {
-    "id": "components/GameSelector/GameSelector.tsx -> @/components/LiveActivity/LiveActivity",
-    "files": [
-      "static/css/_app-pages-browser_components_LiveActivity_LiveActivity_tsx.css",
-      "static/chunks/_app-pages-browser_components_LiveActivity_LiveActivity_tsx.js"
-    ]
-  },
   "components/GameSelector/GameSelector.tsx -> @/components/Lobby/Lobby": {
     "id": "components/GameSelector/GameSelector.tsx -> @/components/Lobby/Lobby",
     "files": [
@@ -39,13 +32,6 @@
     "files": [
       "static/css/_app-pages-browser_components_PongGame_PongGame_tsx.css",
       "static/chunks/_app-pages-browser_components_PongGame_PongGame_tsx.js"
-    ]
-  },
-  "components/GameSelector/GameSelector.tsx -> @/components/Stats/Stats": {
-    "id": "components/GameSelector/GameSelector.tsx -> @/components/Stats/Stats",
-    "files": [
-      "static/css/_app-pages-browser_components_Stats_Stats_tsx.css",
-      "static/chunks/_app-pages-browser_components_Stats_Stats_tsx.js"
     ]
   }
 }

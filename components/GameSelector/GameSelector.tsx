@@ -1,15 +1,17 @@
 'use client'
 
 import Link from 'next/link'
-import dynamic from 'next/dynamic'
 import { signOut, useSession } from 'next-auth/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Modal from '@/components/Modal/Modal'
 import LeaderboardList from '@/components/LeaderboardList/LeaderboardList'
 import ResultsList from '@/components/ResultsList/ResultsList'
 import BrandTitle from '@/components/BrandTitle/BrandTitle'
+import LiveActivity from '@/components/LiveActivity/LiveActivity'
+import Stats from '@/components/Stats/Stats'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
 import { pickDemoAiPair } from '@/lib/demo-ai-pair'
+import { useLazyDefault } from '@/lib/client/useLazyDefault'
 import './GameSelector.css'
 
 function ScreenLoading() {
@@ -19,45 +21,6 @@ function ScreenLoading() {
     </p>
   )
 }
-
-function AsidePlaceholder() {
-  return (
-    <div className="game-selector__aside-placeholder" aria-hidden="true" />
-  )
-}
-
-/** Jeu lourd (canvas / Pusher) — chargé uniquement en partie. */
-const PongGame = dynamic(() => import('@/components/PongGame/PongGame'), {
-  ssr: false,
-  loading: ScreenLoading,
-})
-
-const Lobby = dynamic(() => import('@/components/Lobby/Lobby'), {
-  loading: ScreenLoading,
-})
-
-const AiMatchSetup = dynamic(
-  () => import('@/components/AiMatchSetup/AiMatchSetup'),
-  { loading: ScreenLoading }
-)
-
-const PlayerVsAiSetup = dynamic(
-  () => import('@/components/PlayerVsAiSetup/PlayerVsAiSetup'),
-  { loading: ScreenLoading }
-)
-
-const MatchResult = dynamic(() => import('@/components/MatchResult/MatchResult'), {
-  loading: ScreenLoading,
-})
-
-const Stats = dynamic(() => import('@/components/Stats/Stats'), {
-  loading: AsidePlaceholder,
-})
-
-const LiveActivity = dynamic(
-  () => import('@/components/LiveActivity/LiveActivity'),
-  { loading: AsidePlaceholder }
-)
 
 type GameMode = PongApiMode
 type Screen = 'menu' | 'lobby' | 'ai-setup' | 'pvia-setup' | 'game' | 'result'
@@ -117,6 +80,27 @@ export default function GameSelector() {
     null
   )
   const deepLinkHandled = useRef(false)
+
+  const Lobby = useLazyDefault(
+    screen === 'lobby',
+    () => import('@/components/Lobby/Lobby')
+  )
+  const AiMatchSetup = useLazyDefault(
+    screen === 'ai-setup',
+    () => import('@/components/AiMatchSetup/AiMatchSetup')
+  )
+  const PlayerVsAiSetup = useLazyDefault(
+    screen === 'pvia-setup',
+    () => import('@/components/PlayerVsAiSetup/PlayerVsAiSetup')
+  )
+  const MatchResult = useLazyDefault(
+    screen === 'result',
+    () => import('@/components/MatchResult/MatchResult')
+  )
+  const PongGame = useLazyDefault(
+    screen === 'game',
+    () => import('@/components/PongGame/PongGame')
+  )
 
   const openLeaderboard = useCallback(() => {
     setLeaderboardOpen(true)
@@ -472,6 +456,9 @@ export default function GameSelector() {
   }, [status, enterPvpMatch])
 
   if (screen === 'lobby') {
+    if (!Lobby) {
+      return <ScreenLoading />
+    }
     return (
       <Lobby
         currentUserId={session?.user?.id}
@@ -482,6 +469,9 @@ export default function GameSelector() {
   }
 
   if (screen === 'ai-setup') {
+    if (!AiMatchSetup) {
+      return <ScreenLoading />
+    }
     return (
       <AiMatchSetup
         initialLeft={player1AI}
@@ -496,6 +486,9 @@ export default function GameSelector() {
   }
 
   if (screen === 'pvia-setup') {
+    if (!PlayerVsAiSetup) {
+      return <ScreenLoading />
+    }
     return (
       <PlayerVsAiSetup
         initialOpponent={player2AI === 'player' ? 'chaser' : player2AI}
@@ -509,6 +502,9 @@ export default function GameSelector() {
   }
 
   if (screen === 'result' && lastResult) {
+    if (!MatchResult) {
+      return <ScreenLoading />
+    }
     return (
       <MatchResult
         result={lastResult}
@@ -538,7 +534,7 @@ export default function GameSelector() {
 
     return (
       <div className="game-selector game-selector--game">
-        {demoRestartPending || !activeGameId ? (
+        {demoRestartPending || !activeGameId || !PongGame ? (
           <div className="game-selector__demo-restart-panel">
             <button type="button" className="game-selector__button" onClick={handleBack}>
               Retour au menu
@@ -546,7 +542,9 @@ export default function GameSelector() {
             <p className="game-selector__demo-restart" role="status">
               {demoRestartPending
                 ? 'Relance de la démo…'
-                : 'Préparation de la partie…'}
+                : !PongGame
+                  ? 'Chargement du jeu…'
+                  : 'Préparation de la partie…'}
             </p>
           </div>
         ) : (

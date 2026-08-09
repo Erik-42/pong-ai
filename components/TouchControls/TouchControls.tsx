@@ -13,6 +13,23 @@ type TouchControlsProps = {
   disabled?: boolean
 }
 
+function ArrowIcon({ direction }: { direction: TouchControlsDirection }) {
+  const points =
+    direction === 'up' ? '12,5 21,17 3,17' : '12,19 21,7 3,7'
+  return (
+    <svg
+      className="touch-controls__icon"
+      viewBox="0 0 24 24"
+      width="40"
+      height="40"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <polygon points={points} />
+    </svg>
+  )
+}
+
 /**
  * Boutons tactiles haut / bas pour contrôler la raquette (mobile).
  */
@@ -27,16 +44,20 @@ export default function TouchControls({
       }
       e.preventDefault()
       e.currentTarget.setPointerCapture(e.pointerId)
+      e.currentTarget.classList.add('touch-controls__button--pressed')
       onDirectionChange(direction, true)
     },
     onPointerUp: (e: PointerEvent<HTMLButtonElement>) => {
       e.preventDefault()
+      e.currentTarget.classList.remove('touch-controls__button--pressed')
       onDirectionChange(direction, false)
     },
-    onPointerCancel: () => {
+    onPointerCancel: (e: PointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.classList.remove('touch-controls__button--pressed')
       onDirectionChange(direction, false)
     },
-    onLostPointerCapture: () => {
+    onLostPointerCapture: (e: PointerEvent<HTMLButtonElement>) => {
+      e.currentTarget.classList.remove('touch-controls__button--pressed')
       onDirectionChange(direction, false)
     },
     onContextMenu: (e: MouseEvent) => {
@@ -53,9 +74,7 @@ export default function TouchControls({
         disabled={disabled}
         {...bind('up')}
       >
-        <span className="touch-controls__arrow" aria-hidden="true">
-          ▲
-        </span>
+        <ArrowIcon direction="up" />
       </button>
       <button
         type="button"
@@ -64,9 +83,7 @@ export default function TouchControls({
         disabled={disabled}
         {...bind('down')}
       >
-        <span className="touch-controls__arrow" aria-hidden="true">
-          ▼
-        </span>
+        <ArrowIcon direction="down" />
       </button>
     </div>
   )
