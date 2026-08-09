@@ -1,7 +1,6 @@
 import { randomBytes } from 'crypto'
 import { hash } from 'bcryptjs'
 import { NextResponse } from 'next/server'
-import { UserRole } from '@prisma/client'
 import { z } from 'zod'
 import { prisma } from '@/lib/server/prisma'
 import { requireAdmin } from '@/lib/server/admin/require-admin'
@@ -38,7 +37,7 @@ async function loadTarget(id: string, adminId: string) {
       ),
     }
   }
-  if (target.role === UserRole.ADMIN) {
+  if (target.role === 'ADMIN') {
     return {
       error: NextResponse.json(
         { error: 'Les comptes administrateur ne sont pas modifiables ici.' },

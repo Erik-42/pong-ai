@@ -1,4 +1,3 @@
-import { UserRole } from '@prisma/client'
 import { getAuthSession } from '@/lib/server/session'
 import { prisma } from '@/lib/server/prisma'
 
@@ -18,7 +17,7 @@ export async function requireAdmin(): Promise<AdminGate> {
     select: { id: true, role: true, blockedAt: true },
   })
 
-  if (!user || user.blockedAt || user.role !== UserRole.ADMIN) {
+  if (!user || user.blockedAt || user.role !== 'ADMIN') {
     return { ok: false, status: 403, message: 'Accès administrateur requis.' }
   }
 

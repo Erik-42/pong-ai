@@ -13,33 +13,75 @@ export type RateLimitResult = {
   retryAfterSec: number
 }
 
-export function rateLimit(
+function readBucket(key: string, windowMs: number): Bucket {
+  const now = Date.now()
+  const current = buckets.get(key)
+  if (!current || now >= current.resetAt) {
+    const fresh = { count: 0, resetAt: now + windowMs }
+    buckets.set(key, fresh)
+    return fresh
+  }
+  return current
+}
+
+/** Vérifie sans incrémenter (ex. avant un login). */
+export function rateLimitCheck(
   key: string,
   limit: number,
   windowMs: number
 ): RateLimitResult {
-  const now = Date.now()
-  const current = buckets.get(key)
-
-  if (!current || now >= current.resetAt) {
-    buckets.set(key, { count: 1, resetAt: now + windowMs })
-    return { ok: true, remaining: limit - 1, retryAfterSec: 0 }
-  }
-
+  const current = readBucket(key, windowMs)
   if (current.count >= limit) {
     return {
       ok: false,
       remaining: 0,
-      retryAfterSec: Math.max(1, Math.ceil((current.resetAt - now) / 1000)),
+      retryAfterSec: Math.max(1, Math.ceil((current.resetAt - Date.now()) / 1000)),
     }
   }
-
-  current.count += 1
   return {
     ok: true,
     remaining: limit - current.count,
     retryAfterSec: 0,
   }
+}
+
+/** Incrémente le compteur (échec login, etc.). */
+export function rateLimitHit(
+  key: string,
+  limit: number,
+  windowMs: number
+): RateLimitResult {
+  const current = readBucket(key, windowMs)
+  current.count += 1
+  if (current.count > limit) {
+    return {
+      ok: false,
+      remaining: 0,
+      retryAfterSec: Math.max(1, Math.ceil((current.resetAt - Date.now()) / 1000)),
+    }
+  }
+  return {
+    ok: true,
+    remaining: Math.max(0, limit - current.count),
+    retryAfterSec: 0,
+  }
+}
+
+/** Compat : check + hit en une fois (APIs hors login). */
+export function rateLimit(
+  key: string,
+  limit: number,
+  windowMs: number
+): RateLimitResult {
+  const peek = rateLimitCheck(key, limit, windowMs)
+  if (!peek.ok) {
+    return peek
+  }
+  return rateLimitHit(key, limit, windowMs)
+}
+
+export function rateLimitClear(key: string) {
+  buckets.delete(key)
 }
 
 /** IP client derrière Nginx (X-Forwarded-For) ou socket. */

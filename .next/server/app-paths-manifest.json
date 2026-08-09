@@ -1,4 +1,4 @@
 {
-  "/api/activity/route": "app/api/activity/route.js",
-  "/api/presence/route": "app/api/presence/route.js"
+  "/_not-found/page": "app/_not-found/page.js",
+  "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js"
 }

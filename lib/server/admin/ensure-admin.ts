@@ -1,5 +1,4 @@
 import { hash } from 'bcryptjs'
-import { UserRole } from '@prisma/client'
 import { prisma } from '@/lib/server/prisma'
 
 /**
@@ -39,7 +38,7 @@ export async function ensureAdminFromEnv(): Promise<{
         email,
         username,
         passwordHash,
-        role: UserRole.ADMIN,
+        role: 'ADMIN',
         blockedAt: null,
       },
     })
@@ -50,7 +49,7 @@ export async function ensureAdminFromEnv(): Promise<{
     where: { id: existing.id },
     data: {
       passwordHash,
-      role: UserRole.ADMIN,
+      role: 'ADMIN',
       blockedAt: null,
     },
   })

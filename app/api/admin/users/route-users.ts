@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { UserRole } from '@prisma/client'
 import { prisma } from '@/lib/server/prisma'
 import { requireAdmin } from '@/lib/server/admin/require-admin'
 import { clientIp, rateLimit } from '@/lib/server/http/rate-limit'
@@ -69,7 +68,7 @@ export async function GET(request: Request) {
         wins: u.leaderboard?.wins ?? 0,
         losses: u.leaderboard?.losses ?? 0,
         isSelf: u.id === gate.adminId,
-        isAdmin: u.role === UserRole.ADMIN,
+        isAdmin: u.role === 'ADMIN',
       })),
     })
   } catch {
