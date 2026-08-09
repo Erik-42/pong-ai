@@ -3,18 +3,24 @@ import { getAuthSession } from '@/lib/server/session'
 import { touchPresence, listOnlineUsers } from '@/lib/server/presence/store'
 import { prisma } from '@/lib/server/prisma'
 import { clientIp, rateLimit } from '@/lib/server/http/rate-limit'
+import { getAdminUserIds, isAdminUserId } from '@/lib/server/admin/is-admin'
 
 export const dynamic = 'force-dynamic'
 
 /**
  * POST /api/presence — heartbeat joueur connecté.
  * GET /api/presence — liste des joueurs en ligne (auth requise).
+ * Les comptes admin ne publient pas leur présence.
  */
 export async function POST(request: Request) {
   try {
     const session = await getAuthSession()
     if (!session?.user?.id) {
       return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
+    }
+
+    if (await isAdminUserId(session.user.id)) {
+      return NextResponse.json({ ok: true, ghost: true })
     }
 
     const ip = clientIp(request)
@@ -55,10 +61,13 @@ export async function GET() {
       return NextResponse.json({ error: 'Connexion requise.' }, { status: 401 })
     }
 
-    const online = listOnlineUsers().map((u) => ({
-      userId: u.userId,
-      username: u.username,
-    }))
+    const adminIds = await getAdminUserIds()
+    const online = listOnlineUsers()
+      .filter((u) => !adminIds.has(u.userId))
+      .map((u) => ({
+        userId: u.userId,
+        username: u.username,
+      }))
     return NextResponse.json({ online })
   } catch {
     return NextResponse.json(

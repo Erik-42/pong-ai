@@ -44,5 +44,9 @@ function useSuppressReactDevtoolsSuspenseNoise() {
 
 export default function Providers({ children }: ProvidersProps) {
   useSuppressReactDevtoolsSuspenseNoise()
-  return <SessionProvider>{children}</SessionProvider>
+  return (
+    <SessionProvider refetchOnWindowFocus refetchInterval={60}>
+      {children}
+    </SessionProvider>
+  )
 }

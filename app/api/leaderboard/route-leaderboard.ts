@@ -3,10 +3,11 @@ import { prisma } from '@/lib/server/prisma'
 
 export const dynamic = 'force-dynamic'
 
-/** Classement public (top 20). */
+/** Classement public (top 20) — hors comptes admin. */
 export async function GET() {
   try {
     const leaderboard = await prisma.leaderboardEntry.findMany({
+      where: { user: { role: 'PLAYER' } },
       orderBy: [{ points: 'desc' }, { wins: 'desc' }],
       take: 20,
       include: {

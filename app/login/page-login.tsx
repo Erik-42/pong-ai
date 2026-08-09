@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { signIn } from 'next-auth/react'
+import { getSession, signIn } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import { FormEvent, useState } from 'react'
 
@@ -17,29 +17,40 @@ export default function LoginPage() {
     setError('')
     setIsLoading(true)
 
-    const result = await signIn('credentials', {
-      email,
-      password,
-      redirect: false,
-    })
+    try {
+      const result = await signIn('credentials', {
+        email: email.trim(),
+        password,
+        redirect: false,
+      })
 
-    setIsLoading(false)
-    if (result?.error) {
-      setError('Identifiants invalides.')
-      return
+      if (result?.error) {
+        setError('Identifiants invalides.')
+        return
+      }
+
+      // Force le refresh du cookie / session avant d’afficher le menu.
+      await getSession()
+      router.replace('/play')
+      router.refresh()
+    } catch {
+      setError('Connexion impossible. Réessaie.')
+    } finally {
+      setIsLoading(false)
     }
-    router.push('/play')
   }
 
   return (
     <main className="auth-page">
-      <form className="auth-page__form" onSubmit={onSubmit}>
+      <form className="auth-page__form" onSubmit={(e) => void onSubmit(e)}>
         <h1 className="auth-page__title">Connexion</h1>
         <label className="auth-page__label">
-          Email
+          Email ou pseudo
           <input
             className="auth-page__input"
-            type="email"
+            type="text"
+            autoComplete="username"
+            inputMode="email"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             required
@@ -50,6 +61,7 @@ export default function LoginPage() {
           <input
             className="auth-page__input"
             type="password"
+            autoComplete="current-password"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             required

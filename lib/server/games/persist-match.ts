@@ -1,9 +1,24 @@
 import { GameStatus, PlayerSide } from '@prisma/client'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { prisma } from '@/lib/server/prisma'
+import { isEphemeralMatch } from '@/lib/server/admin/ephemeral-match'
+import { getAdminUserIds } from '@/lib/server/admin/is-admin'
 
 export async function persistFinishedMatch(match: MatchRuntimeState) {
   if (!match.winner || match.status !== 'finished') {
+    return
+  }
+
+  // Parties admin : jamais de stats / historique.
+  if (isEphemeralMatch(match.id)) {
+    return
+  }
+
+  const adminIds = await getAdminUserIds()
+  if (
+    (match.left.userId && adminIds.has(match.left.userId)) ||
+    (match.right.userId && adminIds.has(match.right.userId))
+  ) {
     return
   }
 
@@ -38,7 +53,7 @@ export async function persistFinishedMatch(match: MatchRuntimeState) {
       },
     })
 
-    if (winnerP?.userId) {
+    if (winnerP?.userId && !adminIds.has(winnerP.userId)) {
       await tx.leaderboardEntry.upsert({
         where: { userId: winnerP.userId },
         create: {
@@ -53,7 +68,7 @@ export async function persistFinishedMatch(match: MatchRuntimeState) {
       })
     }
 
-    if (loserP?.userId) {
+    if (loserP?.userId && !adminIds.has(loserP.userId)) {
       await tx.leaderboardEntry.upsert({
         where: { userId: loserP.userId },
         create: {

@@ -4,6 +4,7 @@ import {
   GameStatus,
   PlayerSide,
 } from '@prisma/client'
+import { randomUUID } from 'crypto'
 import { prisma } from '@/lib/server/prisma'
 import { matchStore } from '@/lib/server/game-engine/store'
 import { ensureMatchUsernames } from '@/lib/server/games/ensure-usernames'
@@ -18,6 +19,12 @@ import {
   updateGameBodySchema,
 } from '@/lib/server/games/schemas'
 import { armMatchCountdown, refreshCountdownRemaining } from '@/lib/server/game-engine/countdown'
+import { isAdminUserId } from '@/lib/server/admin/is-admin'
+import {
+  clearEphemeralMatch,
+  isEphemeralMatch,
+  markEphemeralMatch,
+} from '@/lib/server/admin/ephemeral-match'
 
 const modeMap: Record<string, GameMode> = {
   'player-vs-player': GameMode.PLAYER_VS_PLAYER,
@@ -213,6 +220,60 @@ export async function createGame(
     }
   }
 
+  const userIds = [leftUserId, rightUserId].filter(
+    (id): id is string => Boolean(id)
+  )
+  const users =
+    userIds.length > 0
+      ? await prisma.user.findMany({
+          where: { id: { in: userIds } },
+          select: userPublicSelect,
+        })
+      : []
+  const nameById = new Map(users.map((u) => [u.id, u.username]))
+
+  const adminCreator = userId ? await isAdminUserId(userId) : false
+
+  // Compte admin : partie fantôme (mémoire seule, invisible dans les stats).
+  if (adminCreator) {
+    const id = randomUUID()
+    markEphemeralMatch(id)
+    const liveMatch = matchStore.create({
+      id,
+      mode,
+      leftKind,
+      rightKind,
+      leftAiType:
+        leftIsAi && leftAi && leftAi !== 'player'
+          ? (leftAi as 'random' | 'chaser' | 'predictive' | 'perfect')
+          : undefined,
+      rightAiType:
+        rightIsAi && rightAi && rightAi !== 'player'
+          ? (rightAi as 'random' | 'chaser' | 'predictive' | 'perfect')
+          : undefined,
+      leftUserId,
+      rightUserId,
+      leftUsername: leftUserId ? nameById.get(leftUserId) : undefined,
+      rightUsername: rightUserId ? nameById.get(rightUserId) : undefined,
+    })
+    const stubGame = {
+      id,
+      mode: modeMap[mode],
+      status:
+        mode === 'player-vs-player' ? GameStatus.WAITING : GameStatus.PLAYING,
+      winnerUserId: null,
+      winnerAi: null,
+      scoreLeft: 0,
+      scoreRight: 0,
+      durationMs: 0,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      finishedAt: null,
+      participants: [],
+    } as Awaited<ReturnType<typeof prisma.game.create>>
+    return { ok: true, data: { game: stubGame, liveMatch } }
+  }
+
   const dbMode = modeMap[mode]
   const initialStatus =
     mode === 'player-vs-player' ? GameStatus.WAITING : GameStatus.PLAYING
@@ -244,18 +305,6 @@ export async function createGame(
     },
     include: { participants: true },
   })
-
-  const userIds = [leftUserId, rightUserId].filter(
-    (id): id is string => Boolean(id)
-  )
-  const users =
-    userIds.length > 0
-      ? await prisma.user.findMany({
-          where: { id: { in: userIds } },
-          select: userPublicSelect,
-        })
-      : []
-  const nameById = new Map(users.map((u) => [u.id, u.username]))
 
   const liveMatch = matchStore.create({
     id: game.id,
@@ -331,13 +380,17 @@ export async function updateGame(
     return err(400, 'Payload invalide.')
   }
 
-  const game = await prisma.game.findUnique({ where: { id: gameId } })
-  if (!game) {
+  const ephemeral = isEphemeralMatch(gameId)
+  let liveMatch: MatchRuntimeState | null | undefined = matchStore.get(gameId)
+  const game = ephemeral
+    ? null
+    : await prisma.game.findUnique({ where: { id: gameId } })
+
+  if (!liveMatch && !game) {
     return err(404, 'Partie introuvable.')
   }
 
   const { action, side } = parsed.data
-  let liveMatch: MatchRuntimeState | null | undefined = matchStore.get(gameId)
 
   if (action === 'join') {
     if (!userId) {
@@ -383,24 +436,29 @@ export async function updateGame(
       return err(400, 'Impossible de rejoindre cette partie.')
     }
 
-    const joinUpdate = await prisma.gameParticipant.updateMany({
-      where: {
-        gameId,
-        side: joinSide === 'left' ? PlayerSide.LEFT : PlayerSide.RIGHT,
-        userId: null,
-      },
-      data: { userId },
-    })
-    if (joinUpdate.count === 0) {
-      matchStore.revertJoin(gameId, joinSide)
-      return err(409, 'Impossible de rejoindre ce côté (déjà pris ou partie pleine).')
-    }
-
-    if (liveMatch.status === 'playing') {
-      await prisma.game.update({
-        where: { id: gameId },
-        data: { status: GameStatus.PLAYING },
+    if (!ephemeral) {
+      const joinUpdate = await prisma.gameParticipant.updateMany({
+        where: {
+          gameId,
+          side: joinSide === 'left' ? PlayerSide.LEFT : PlayerSide.RIGHT,
+          userId: null,
+        },
+        data: { userId },
       })
+      if (joinUpdate.count === 0) {
+        matchStore.revertJoin(gameId, joinSide)
+        return err(
+          409,
+          'Impossible de rejoindre ce côté (déjà pris ou partie pleine).'
+        )
+      }
+
+      if (liveMatch.status === 'playing') {
+        await prisma.game.update({
+          where: { id: gameId },
+          data: { status: GameStatus.PLAYING },
+        })
+      }
     }
   }
 
@@ -493,11 +551,15 @@ export async function deleteGame(
     }
   }
 
+  const ephemeral = isEphemeralMatch(gameId)
   matchStore.remove(gameId)
-  try {
-    await prisma.game.delete({ where: { id: gameId } })
-  } catch {
-    // déjà absent en base
+  clearEphemeralMatch(gameId)
+  if (!ephemeral) {
+    try {
+      await prisma.game.delete({ where: { id: gameId } })
+    } catch {
+      // déjà absent en base
+    }
   }
 
   return { ok: true, data: { message: 'Partie supprimée.' } }

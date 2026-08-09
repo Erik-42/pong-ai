@@ -4,6 +4,8 @@ import { purgeStaleMatches } from '@/lib/server/game-engine/purge-stale'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { listOpenLobbies } from '@/lib/server/games/game-service'
 import { listOnlineUsers } from '@/lib/server/presence/store'
+import { getAdminUserIds } from '@/lib/server/admin/is-admin'
+import { isEphemeralMatch } from '@/lib/server/admin/ephemeral-match'
 
 const MODE_LABELS: Record<string, string> = {
   'player-vs-player': 'JvJ',
@@ -70,9 +72,16 @@ export async function getLiveActivity(
 ): Promise<LiveActivityPayload> {
   purgeStaleMatches()
 
+  const adminIds = await getAdminUserIds()
+
   const liveMatches = matchStore.list()
   const playingLive = liveMatches.filter(
-    (m) => m.status === 'playing' && m.mode !== 'ai-auto'
+    (m) =>
+      m.status === 'playing' &&
+      m.mode !== 'ai-auto' &&
+      !isEphemeralMatch(m.id) &&
+      !(m.left.userId && adminIds.has(m.left.userId)) &&
+      !(m.right.userId && adminIds.has(m.right.userId))
   )
 
   const userIds = new Set<string>()
@@ -105,20 +114,26 @@ export async function getLiveActivity(
   if (viewerUserId) {
     const lobbiesResult = await listOpenLobbies()
     waiting = lobbiesResult.ok
-      ? lobbiesResult.data.lobbies.map((lobby) => ({
-          id: lobby.id,
-          hostUsername: lobby.hostUsername,
-          hostUserId: lobby.hostUserId,
-          createdAt: lobby.createdAt.toISOString(),
-        }))
+      ? lobbiesResult.data.lobbies
+          .filter(
+            (lobby) => !lobby.hostUserId || !adminIds.has(lobby.hostUserId)
+          )
+          .map((lobby) => ({
+            id: lobby.id,
+            hostUsername: lobby.hostUsername,
+            hostUserId: lobby.hostUserId,
+            createdAt: lobby.createdAt.toISOString(),
+          }))
       : []
   }
 
   const online = viewerUserId
-    ? listOnlineUsers().map((u) => ({
-        userId: u.userId,
-        username: u.username,
-      }))
+    ? listOnlineUsers()
+        .filter((u) => !adminIds.has(u.userId))
+        .map((u) => ({
+          userId: u.userId,
+          username: u.username,
+        }))
     : []
 
   return { playing, waiting, online }

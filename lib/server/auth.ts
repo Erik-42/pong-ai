@@ -6,7 +6,8 @@ import { prisma } from '@/lib/server/prisma'
 import { rateLimitCheck, rateLimitClear, rateLimitHit } from '@/lib/server/http/rate-limit'
 
 const loginSchema = z.object({
-  email: z.string().email().max(254),
+  /** Email ou pseudo (champ « email » NextAuth). */
+  email: z.string().trim().min(3).max(254),
   password: z.string().min(8).max(128),
 })
 
@@ -45,24 +46,28 @@ export const authOptions: NextAuthOptions = {
             return null
           }
 
-          const email = parseResult.data.email.toLowerCase().trim()
-          const loginKey = `login:${email}`
+          const login = parseResult.data.email.toLowerCase().trim()
+          const loginKey = `login:${login}`
           // Anti brute-force : uniquement les échecs comptent (pas les succès).
-          const limited = rateLimitCheck(loginKey, 10, 15 * 60 * 1000)
+          const limited = rateLimitCheck(loginKey, 20, 15 * 60 * 1000)
           if (!limited.ok) {
             return null
           }
 
           const { password } = parseResult.data
-          const user = await prisma.user.findUnique({ where: { email } })
+          const user =
+            (await prisma.user.findUnique({ where: { email: login } })) ??
+            (await prisma.user.findFirst({
+              where: { username: { equals: login, mode: 'insensitive' } },
+            }))
           if (!user || user.blockedAt) {
-            rateLimitHit(loginKey, 10, 15 * 60 * 1000)
+            rateLimitHit(loginKey, 20, 15 * 60 * 1000)
             return null
           }
 
           const isValid = await compare(password, user.passwordHash)
           if (!isValid) {
-            rateLimitHit(loginKey, 10, 15 * 60 * 1000)
+            rateLimitHit(loginKey, 20, 15 * 60 * 1000)
             return null
           }
 
