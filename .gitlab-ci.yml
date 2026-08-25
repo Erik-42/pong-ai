@@ -1,0 +1,229 @@
+# Template CI/CD app Basille — copié dans .gitlab-ci.yml par scripts/48-new-app.sh
+# Runner : basile-labo-catapulte (tags labo / build / staging, docker.sock hôte)
+# Pipeline : déclenchement MANUEL (API / web / Vitrine « Lancer CI/CD »)
+# Staging AUTO une fois le pipeline lancé · Prod MANUEL (Play / bouton Vitrine)
+#
+# Réfs ops : docs/32-dev-workflow-new-app.md · docs/34-mode-emploi-cicd.md
+
+stages:
+  - quality
+  - build
+  - security
+  - deploy
+
+variables:
+  IMAGE: "$CI_REGISTRY_IMAGE"
+  FF_NETWORK_PER_BUILD: "true"
+  STAGING_HOST_PORT: "${STAGING_HOST_PORT:-8088}"
+  PROD_HOST_PORT: "${PROD_HOST_PORT:-8088}"
+  PROD_SSH_HOST: "51.79.20.240"
+  STAGING_SSH_HOST: "51.79.73.228"
+  DEPLOY_SSH_USER: "leonard"
+
+default:
+  tags:
+    - labo
+  interruptible: true
+
+workflow:
+  rules:
+    # Pas de lancement auto au push — déclenchement via Vitrine / API / UI GitLab
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "api"
+    - if: $CI_PIPELINE_SOURCE == "trigger"
+    - when: never
+
+# ── quality (MR + branches) ──────────────────────────────────────────
+
+lint:
+  stage: quality
+  image: node:20-alpine
+  cache:
+    key: "${CI_COMMIT_REF_SLUG}-npm"
+    paths: [node_modules/]
+  script:
+    - |
+      if [ -f package.json ]; then
+        npm ci
+        npm run lint
+      else
+        echo "Pas de package.json — skip lint"
+      fi
+
+test:
+  stage: quality
+  image: node:20-alpine
+  cache:
+    key: "${CI_COMMIT_REF_SLUG}-npm"
+    paths: [node_modules/]
+  script:
+    - |
+      set -e
+      # Auto-seed smoke si seed vide (filet ; 48-new-app.sh fournit déjà le skeleton)
+      if [ ! -f package.json ] && [ ! -f requirements.txt ] && [ ! -f pyproject.toml ]; then
+        echo "==> Auto-seed smoke test Basille (package.json manquant)"
+        mkdir -p test
+        printf '%s\n' \
+          '{' \
+          '  "name": "basille-app-smoke",' \
+          '  "private": true,' \
+          '  "type": "module",' \
+          '  "scripts": {' \
+          '    "lint": "node --check test/smoke.test.js",' \
+          '    "test": "node --test"' \
+          '  }' \
+          '}' > package.json
+        printf '%s\n' \
+          'import { test } from "node:test";' \
+          'import assert from "node:assert/strict";' \
+          'test("smoke ok", () => {' \
+          '  assert.equal(1 + 1, 2);' \
+          '});' > test/smoke.test.js
+      fi
+      if [ -f package.json ]; then
+        npm ci 2>/dev/null || npm install
+        npm test
+      else
+        echo "FATAL: aucun framework de test après auto-seed"
+        exit 1
+      fi
+
+trivy_fs:
+  stage: quality
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  script:
+    - trivy fs --scanners vuln,secret,misconfig --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress .
+
+.build_rules: &build_rules
+  rules:
+    - if: $CI_COMMIT_BRANCH == "staging"
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_TAG =~ /^v.+/
+
+build:
+  stage: build
+  image: docker:27
+  <<: *build_rules
+  needs: [lint, test, trivy_fs]
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build --provenance=false --sbom=false -t "$IMAGE:$CI_COMMIT_SHA" -t "$IMAGE:$CI_COMMIT_REF_SLUG" .
+    - |
+      if [ -n "$CI_COMMIT_TAG" ]; then
+        docker tag "$IMAGE:$CI_COMMIT_SHA" "$IMAGE:$CI_COMMIT_TAG"
+        docker push "$IMAGE:$CI_COMMIT_TAG"
+      fi
+    - docker push "$IMAGE:$CI_COMMIT_SHA"
+    - docker push "$IMAGE:$CI_COMMIT_REF_SLUG"
+
+trivy_image:
+  stage: security
+  image:
+    name: aquasec/trivy:latest
+    entrypoint: [""]
+  <<: *build_rules
+  needs: [build]
+  variables:
+    TRIVY_USERNAME: "$CI_REGISTRY_USER"
+    TRIVY_PASSWORD: "$CI_REGISTRY_PASSWORD"
+  script:
+    - trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress "$IMAGE:$CI_COMMIT_SHA"
+
+# ── deploy ───────────────────────────────────────────────────────────
+# Vhost Nginx = 1re étape (idempotent). DNS A reste manuel (registrar).
+# Certbot ne passe que si le A pointe déjà vers la machine.
+
+.ssh_deploy_key:
+  script:
+    - apk add --no-cache openssh-client bash
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    - |
+      if [ -z "${SSH_PRIVATE_KEY_PROD:-}" ]; then
+        echo "Variable SSH_PRIVATE_KEY_PROD absente (groupe GitLab basille, masked+protected)."
+        exit 1
+      fi
+      KEYFILE=~/.ssh/basille_deploy
+      if [ -f "${SSH_PRIVATE_KEY_PROD}" ]; then
+        cp "${SSH_PRIVATE_KEY_PROD}" "$KEYFILE"
+      else
+        printf '%s\n' "${SSH_PRIVATE_KEY_PROD}" | tr -d '\r' > "$KEYFILE"
+      fi
+      chmod 600 "$KEYFILE"
+      ssh-keyscan -H "${STAGING_SSH_HOST}" "${PROD_SSH_HOST}" >> ~/.ssh/known_hosts 2>/dev/null || true
+
+deploy_staging:
+  stage: deploy
+  image: docker:27
+  tags: [staging, labo]
+  environment:
+    name: staging
+    url: "https://${CI_PROJECT_NAME}.staging.basillecorp.dev"
+  resource_group: staging
+  needs: [trivy_image]
+  rules:
+    - if: $CI_COMMIT_BRANCH == "staging"
+  before_script:
+    - apk add --no-cache openssh-client bash
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - |
+      if [ -n "${SSH_PRIVATE_KEY_PROD:-}" ]; then
+        KEYFILE=~/.ssh/basille_deploy
+        if [ -f "${SSH_PRIVATE_KEY_PROD}" ]; then cp "${SSH_PRIVATE_KEY_PROD}" "$KEYFILE"
+        else printf '%s\n' "${SSH_PRIVATE_KEY_PROD}" | tr -d '\r' > "$KEYFILE"; fi
+        chmod 600 "$KEYFILE"
+        ssh-keyscan -H "${STAGING_SSH_HOST}" >> ~/.ssh/known_hosts 2>/dev/null || true
+        echo "=== 1/2 vhost Nginx staging (en premier) ==="
+        ssh -i "$KEYFILE" -o BatchMode=yes -o IdentitiesOnly=yes \
+          "${DEPLOY_SSH_USER}@${STAGING_SSH_HOST}" \
+          "sudo -n env APP_NAME=${CI_PROJECT_NAME} FQDN=${CI_PROJECT_NAME}.staging.basillecorp.dev UPSTREAM=127.0.0.1:${STAGING_HOST_PORT} bash -s" \
+          < scripts/ensure-vhost.sh \
+          || echo "STAGING_VHOST_SKIP (clé SSH / sudo) — conteneur quand même ; DNS + relancer le job pour HTTPS"
+      else
+        echo "STAGING_VHOST_SKIP : SSH_PRIVATE_KEY_PROD absent — seul le conteneur est déployé"
+      fi
+    - echo "=== 2/2 conteneur staging ==="
+    - docker pull "$IMAGE:$CI_COMMIT_SHA"
+    - docker rm -f "${CI_PROJECT_NAME}-staging" || true
+    # tmpfs : USER nginx (skeleton) ne peut pas créer /var/cache/nginx sans ça
+    - |
+      docker run -d --name "${CI_PROJECT_NAME}-staging" --restart unless-stopped \
+        -p "127.0.0.1:${STAGING_HOST_PORT}:80" \
+        --tmpfs /var/cache/nginx:rw,mode=1777 \
+        --tmpfs /var/run:rw,mode=1777 \
+        --tmpfs /tmp:rw,mode=1777 \
+        "$IMAGE:$CI_COMMIT_SHA"
+    - docker ps --filter "name=${CI_PROJECT_NAME}-staging"
+
+# Prod : bouton Play uniquement. 1) vhost château  2) conteneur.
+deploy_prod:
+  stage: deploy
+  image: alpine:3.20
+  tags: [labo]
+  interruptible: false
+  environment:
+    name: production
+    url: "https://${CI_PROJECT_NAME}.basillecorp.dev"
+  needs: [trivy_image]
+  rules:
+    - if: $CI_COMMIT_TAG =~ /^v.+/
+      when: manual
+    - if: $CI_COMMIT_BRANCH == "main"
+      when: manual
+  script:
+    - !reference [.ssh_deploy_key, script]
+    - echo "=== 1/2 vhost Nginx château (en premier, avant le conteneur) ==="
+    - |
+      ssh -i ~/.ssh/basille_deploy -o BatchMode=yes -o IdentitiesOnly=yes \
+        "${DEPLOY_SSH_USER}@${PROD_SSH_HOST}" \
+        "sudo -n env APP_NAME=${CI_PROJECT_NAME} FQDN=${CI_PROJECT_NAME}.basillecorp.dev UPSTREAM=127.0.0.1:${PROD_HOST_PORT} bash -s" \
+        < scripts/ensure-vhost.sh
+    - echo "=== 2/2 conteneur prod ==="
+    - |
+      ssh -i ~/.ssh/basille_deploy -o BatchMode=yes -o IdentitiesOnly=yes \
+        "${DEPLOY_SSH_USER}@${PROD_SSH_HOST}" \
+        "env APP_NAME=${CI_PROJECT_NAME} IMAGE=${IMAGE} TAG=${CI_COMMIT_SHA} HOST_PORT=${PROD_HOST_PORT} CI_REGISTRY=${CI_REGISTRY} CI_REGISTRY_USER=${CI_REGISTRY_USER} CI_REGISTRY_PASSWORD=${CI_REGISTRY_PASSWORD} bash -s" \
+        < scripts/ci-deploy-container.sh

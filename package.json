@@ -1,0 +1,9 @@
+{
+  "name": "basille-app-skeleton",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "lint": "node --check test/smoke.test.js",
+    "test": "node --test"
+  }
+}
