@@ -1,7 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
+  output: 'standalone',
   outputFileTracingRoot: require('path').join(__dirname),
+  serverExternalPackages: ['pusher'],
   experimental: {
     optimizePackageImports: ['next-auth/react'],
   },

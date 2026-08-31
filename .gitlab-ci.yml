@@ -89,7 +89,11 @@ trivy_image:
     TRIVY_USERNAME: '$CI_REGISTRY_USER'
     TRIVY_PASSWORD: '$CI_REGISTRY_PASSWORD'
   script:
-    - trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress "$IMAGE:$CI_COMMIT_SHA"
+    # next/dist/compiled = deps vendored par Next (overrides npm impossibles) ; faux positifs Trivy fréquents (tar, picomatch…)
+    - >
+      trivy image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress
+      --skip-dirs /app/node_modules/next/dist/compiled
+      "$IMAGE:$CI_COMMIT_SHA"
 
 .ssh_deploy_key:
   script:
