@@ -142,7 +142,7 @@ Except with prior written authorization from the publisher, it is forbidden to:
 
 Viewing the repository grants no usage rights beyond use of the online service as described in the [Terms of Use](https://pong-ai.basillecorp.dev/legal/cgu).
 
-For any licensing or reuse request: [mesen.erik@gmail.com](mailto:mesen.erik@gmail.com) or [contact@pong-ai.basillecorp.dev](mailto:contact@pong-ai.basillecorp.dev).
+For any licensing or reuse request: [mesen.erik@gmail.com](mailto:mesen.erik@gmail.com) or [contact@basillecorp.dev](mailto:contact@basillecorp.dev).
 
 <p align="right">(<a href="#readme-top">back to top</a>)</p>
 
