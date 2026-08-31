@@ -183,8 +183,7 @@ deploy_prod:
     - |
       ssh -i ~/.ssh/basille_deploy -o BatchMode=yes -o IdentitiesOnly=yes \
         "${DEPLOY_SSH_USER}@${PROD_SSH_HOST}" \
-        "sudo -n env APP_NAME=${CI_PROJECT_NAME} FQDN=${CI_PROJECT_NAME}.basillecorp.dev UPSTREAM=127.0.0.1:${PROD_HOST_PORT} bash -s" \
-        < scripts/ensure-vhost.sh
+        "sudo -n /usr/local/lib/basille/ensure-vhost.sh ${CI_PROJECT_NAME} ${CI_PROJECT_NAME}.basillecorp.dev 127.0.0.1:${PROD_HOST_PORT}"
     - echo '=== 2/2 compose prod (app + Postgres) ==='
     - chmod +x scripts/ci-deploy-compose.sh
     - |
