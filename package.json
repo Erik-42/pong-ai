@@ -1,9 +1,57 @@
 {
-  "name": "basille-app-skeleton",
+  "name": "pong-ai",
+  "version": "1.0.0",
+  "description": "Jeu de pong controler par des IA pour les challenger",
   "private": true,
-  "type": "module",
   "scripts": {
-    "lint": "node --check test/smoke.test.js",
-    "test": "node --test"
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "test": "vitest run",
+    "test:ci": "vitest run tests/unit",
+    "test:watch": "vitest",
+    "test:unit": "vitest run tests/unit",
+    "postinstall": "prisma generate",
+    "db:up": "docker compose up -d --wait",
+    "db:down": "docker compose down",
+    "db:logs": "docker compose logs -f postgres",
+    "db:migrate": "prisma migrate deploy",
+    "db:setup": "npm run db:up && npm run db:migrate",
+    "admin:ensure": "node scripts/ensure-admin.cjs",
+    "smoke:persistence": "node scripts/smoke-persistence.cjs",
+    "smoke:prod": "node scripts/smoke-prod.cjs"
+  },
+  "dependencies": {
+    "@auth/prisma-adapter": "^2.11.2",
+    "@prisma/client": "5.22.0",
+    "bcryptjs": "^3.0.3",
+    "next": "15.5.21",
+    "next-auth": "4.24.15",
+    "prisma": "5.22.0",
+    "pusher": "^5.3.3",
+    "pusher-js": "^8.5.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "uuid": "^9.0.1",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/react": "^18.2.0",
+    "@types/react-dom": "^18.2.0",
+    "@types/uuid": "^9.0.5",
+    "eslint": "^8.52.0",
+    "eslint-config-next": "15.5.21",
+    "typescript": "^5.2.0",
+    "vitest": "3.2.6"
+  },
+  "overrides": {
+    "@auth/core": "0.41.3",
+    "form-data": "4.0.6",
+    "nanoid": "3.3.18",
+    "postcss": "8.5.26",
+    "sharp": "0.35.4",
+    "tar": "7.5.22"
   }
 }

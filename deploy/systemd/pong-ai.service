@@ -1,0 +1,19 @@
+[Unit]
+Description=Pong AI (Next.js)
+After=network.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/pong-ai
+EnvironmentFile=/opt/pong-ai/.env
+ExecStart=/usr/bin/npm run start
+Restart=on-failure
+RestartSec=5
+# Un seul process (état match en mémoire)
+Environment=NODE_ENV=production
+
+[Install]
+WantedBy=multi-user.target

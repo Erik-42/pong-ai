@@ -1,0 +1,131 @@
+.stats {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  margin: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.stats--open {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  height: 100%;
+  max-height: min(68vh, calc(100dvh - 7.5rem));
+  overflow: hidden;
+}
+
+.stats--loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 0.65rem 0.85rem;
+  text-align: center;
+  color: var(--color-text-muted);
+  font-family: var(--font-vt323), ui-monospace, monospace;
+}
+
+.stats__title {
+  flex-shrink: 0;
+  font-family: var(--font-press-start), 'Press Start 2P', monospace;
+  font-size: clamp(0.5rem, 2.5vw, 0.75rem);
+  line-height: 1.35;
+  margin: 0;
+  padding: 0.5rem 0.75rem 0.35rem;
+  color: var(--color-brand-neon);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.stats__panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 0.65rem 0.55rem;
+}
+
+.stats__grid {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  gap: 0.45rem;
+  min-height: 0;
+  height: 100%;
+}
+
+.stats__name {
+  font-size: clamp(0.85rem, 2.6vw, 0.95rem);
+  margin: 0 0 0.2rem;
+  color: var(--color-text-main);
+  text-transform: capitalize;
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+
+.stats__item {
+  flex: 1 1 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background-color: rgba(255, 255, 255, 0.06);
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  min-width: 0;
+  min-height: 0;
+  box-sizing: border-box;
+}
+
+.stats__data {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.15rem 0.65rem;
+  color: var(--color-text-muted);
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.stats__victories {
+  color: var(--color-success);
+}
+
+.stats__defeats {
+  color: var(--color-error);
+}
+
+.stats__ratio {
+  color: var(--color-warning);
+  font-weight: bold;
+}
+
+@media (max-height: 700px) {
+  .stats__item {
+    padding: 0.3rem 0.45rem;
+  }
+
+  .stats__grid {
+    gap: 0.3rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .stats--open {
+    max-height: none;
+  }
+
+  .stats__grid {
+    gap: 0.55rem;
+  }
+}

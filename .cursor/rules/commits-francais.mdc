@@ -1,0 +1,10 @@
+---
+description: Messages de commit toujours en français
+alwaysApply: true
+---
+
+# Commits Git
+
+- Rédiger **tous** les messages de commit en **français**.
+- Style : concis, 1–2 phrases, focus sur le « pourquoi ».
+- Exemple : `Corrige le débordement des noms au-dessus du cadre de jeu.`

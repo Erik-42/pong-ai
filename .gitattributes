@@ -1,0 +1,9 @@
+* text=auto
+
+*.md linguist-detectable=true
+*.ts linguist-detectable=true
+*.tsx linguist-detectable=true
+*.js linguist-detectable=true
+*.json linguist-detectable=true
+*.css linguist-detectable=true
+

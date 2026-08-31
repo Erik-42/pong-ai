@@ -1,0 +1,6 @@
+-- AlterEnum
+CREATE TYPE "UserRole" AS ENUM ('PLAYER', 'ADMIN');
+
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "role" "UserRole" NOT NULL DEFAULT 'PLAYER';
+ALTER TABLE "User" ADD COLUMN "blockedAt" TIMESTAMP(3);

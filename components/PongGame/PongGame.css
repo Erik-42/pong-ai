@@ -1,0 +1,304 @@
+.pong-game {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  padding: 0.4rem 0.65rem;
+  background-color: var(--color-bg);
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.pong-game:fullscreen,
+.pong-game:-webkit-full-screen {
+  width: 100%;
+  height: 100%;
+  padding: 0.4rem 0.65rem;
+  overflow: hidden;
+}
+
+.pong-game__header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 0.85rem;
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+
+.pong-game__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+}
+
+.pong-game__header-actions > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pong-game__fullscreen-button.fullscreen-toggle {
+  padding: 0.3rem 0.65rem;
+  min-height: 34px;
+  font-size: 0.75rem;
+}
+
+.pong-game__back-button {
+  padding: 0.3rem 0.65rem;
+  min-height: 34px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background-color: var(--color-text-main);
+  color: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.pong-game__back-button:hover {
+  background-color: var(--color-surface);
+  color: var(--color-text-main);
+  border-color: var(--color-accent);
+}
+
+.pong-game__back-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.pong-game__replay-button {
+  padding: 0.3rem 0.65rem;
+  min-height: 34px;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-brand-neon);
+  background: transparent;
+  color: var(--color-brand-neon);
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.pong-game__replay-button:hover:not(:disabled) {
+  background: rgba(162, 209, 73, 0.12);
+  box-shadow: 0 0 10px rgba(162, 209, 73, 0.25);
+}
+
+.pong-game__replay-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pong-game__sfx-button {
+  padding: 0.3rem 0.65rem;
+  min-height: 34px;
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-line);
+  background: var(--color-surface);
+  color: var(--color-text-main);
+}
+
+.pong-game__sfx-button[aria-pressed='true'] {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.pong-game__sfx-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.pong-game__replay-button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.pong-game__controls {
+  display: none;
+  color: var(--color-text-muted);
+  font-size: 0.75rem;
+  text-align: center;
+  max-width: 36rem;
+  line-height: 1.3;
+}
+
+.pong-game__meta {
+  display: none;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  justify-content: center;
+}
+
+@media (min-height: 920px) {
+  .pong-game__controls,
+  .pong-game__meta {
+    display: flex;
+  }
+
+  .pong-game__controls {
+    display: block;
+  }
+}
+
+.pong-game__badge {
+  display: inline-block;
+  padding: 0.15rem 0.45rem;
+  font-size: 0.6rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  color: var(--color-bg);
+  background-color: var(--color-brand-neon);
+  border-radius: var(--radius-sm);
+}
+
+.pong-game__badge--dim {
+  background-color: var(--color-surface);
+  color: var(--color-text-muted);
+  border: 1px solid var(--color-line);
+}
+
+.pong-game__error {
+  color: var(--color-error);
+  margin-top: 0.5rem;
+}
+
+.pong-game__hint {
+  color: var(--color-brand-neon);
+  margin-top: 0.15rem;
+  font-family: var(--font-vt323), ui-monospace, monospace;
+}
+
+.pong-game__stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  align-content: stretch;
+  justify-items: center;
+  flex: 1 1 0%;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  height: 100%;
+}
+
+.pong-game__touch {
+  display: none;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  justify-content: center;
+  justify-self: center;
+  box-sizing: border-box;
+  margin-top: 0.85rem;
+  padding-top: 0.35rem;
+}
+
+.pong-game__players {
+  width: min(100%, 800px);
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  justify-self: center;
+  /* Largeur fine fixée par useFitCanvas (zone utile CRT). */
+}
+
+.pong-game__board {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  max-width: 100%;
+  min-height: 0;
+  min-width: 0;
+  overflow: hidden;
+  justify-self: stretch;
+  /* La taille du board ne dépend plus du canvas (évite le shrink). */
+  contain: layout;
+}
+
+.pong-game__crt {
+  flex: 0 0 auto;
+}
+
+.pong-game__canvas {
+  display: block;
+  box-sizing: border-box;
+  background-color: #000;
+}
+
+@media (max-width: 768px) {
+  .pong-game__touch {
+    display: flex;
+    margin-top: 1rem;
+    padding-top: 0.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .pong-game {
+    padding: 0.25rem 0.4rem;
+  }
+
+  .pong-game__back-button,
+  .pong-game__replay-button,
+  .pong-game__sfx-button,
+  .pong-game__fullscreen-button.fullscreen-toggle {
+    padding: 0.25rem 0.45rem;
+    min-height: 32px;
+    font-size: 0.7rem;
+  }
+}
+
+@media (max-height: 820px) {
+  .match-players__side {
+    font-size: clamp(1.05rem, 2.5vw, 1.45rem);
+  }
+}
+
+@media (max-height: 700px) {
+  .pong-game__header {
+    gap: 0.2rem;
+    margin-bottom: 0.55rem;
+  }
+
+  .pong-game {
+    padding: 0.25rem 0.4rem;
+  }
+
+  .match-players {
+    margin-bottom: 0.15rem;
+  }
+
+  .match-players__side {
+    font-size: clamp(0.95rem, 2.2vw, 1.25rem);
+  }
+
+  .match-players__vs {
+    font-size: 0.65rem;
+  }
+}

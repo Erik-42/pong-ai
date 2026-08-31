@@ -1,0 +1,189 @@
+.match-result {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100%;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  padding: 2rem 1rem;
+  background-color: var(--color-bg);
+  box-sizing: border-box;
+}
+
+.match-result__container {
+  width: 100%;
+  max-width: 28rem;
+  min-width: 0;
+  text-align: center;
+}
+
+.match-result__eyebrow {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.match-result__title {
+  margin: 0 0 1rem;
+  font-family: var(--font-press-start), 'Press Start 2P', monospace;
+  font-size: clamp(1rem, 4vw, 1.85rem);
+  line-height: 1.45;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-text-main);
+  overflow-wrap: anywhere;
+}
+
+.match-result__winner {
+  margin: 0 0 1.75rem;
+  font-size: clamp(0.95rem, 3.5vw, 1.15rem);
+  font-weight: 600;
+  color: var(--color-brand-neon);
+  overflow-wrap: anywhere;
+}
+
+.match-result__scoreboard {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  padding: 1.25rem 1rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.match-result__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.match-result__side-label {
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.match-result__side-score {
+  font-family: var(--font-press-start), 'Press Start 2P', monospace;
+  font-size: clamp(1.25rem, 6vw, 1.75rem);
+  color: var(--color-text-main);
+}
+
+.match-result__separator {
+  font-size: 1.25rem;
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.match-result__meta {
+  margin: 0 0 1.75rem;
+  padding: 0;
+}
+
+.match-result__meta-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.match-result__meta-key {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 0.9rem;
+}
+
+.match-result__meta-value {
+  margin: 0;
+  color: var(--color-text-main);
+  font-size: 0.95rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+@media (max-width: 375px) {
+  .match-result {
+    padding: 1.25rem 0.75rem;
+  }
+
+  .match-result__scoreboard {
+    gap: 0.5rem;
+    padding: 1rem 0.5rem;
+  }
+}
+
+.match-result__id {
+  font-family: var(--font-vt323), ui-monospace, monospace;
+  font-size: 1.05rem;
+}
+
+.match-result__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+.match-result__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.85rem 1.25rem;
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  font-size: clamp(0.8rem, 2.5vw, 0.95rem);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background-color: var(--color-text-main);
+  color: var(--color-bg);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.match-result__button:hover:not(:disabled) {
+  background-color: var(--color-surface);
+  color: var(--color-text-main);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 12px rgba(0, 229, 255, 0.22);
+}
+
+.match-result__button:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.match-result__button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.match-result__button--primary {
+  background-color: var(--color-brand-neon);
+  color: #000;
+  border-color: var(--color-brand-neon);
+}
