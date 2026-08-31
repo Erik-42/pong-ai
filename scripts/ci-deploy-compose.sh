@@ -114,8 +114,11 @@ export ENV_DIR="${ENV_DIR}"
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME}"
 
 cd "${ENV_DIR}"
+# Anciens conteneurs manuels (autre compose / autre mapping ports) → conflit de nom
+docker compose -f deploy/docker-compose.yml down --remove-orphans 2>/dev/null || true
+docker rm -f "${APP_CONTAINER_NAME}" "${DB_CONTAINER_NAME}" 2>/dev/null || true
 docker compose -f deploy/docker-compose.yml pull app
-docker compose -f deploy/docker-compose.yml up -d
+docker compose -f deploy/docker-compose.yml up -d --wait
 docker compose -f deploy/docker-compose.yml exec -T app \
   node node_modules/prisma/build/index.js migrate deploy
 docker compose -f deploy/docker-compose.yml exec -T app node scripts/ensure-admin.cjs 2>/dev/null || true
