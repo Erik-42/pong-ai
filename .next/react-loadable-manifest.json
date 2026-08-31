@@ -1,37 +1,42 @@
 {
   "components/GameSelector/GameSelector.tsx -> @/components/AiMatchSetup/AiMatchSetup": {
-    "id": "components/GameSelector/GameSelector.tsx -> @/components/AiMatchSetup/AiMatchSetup",
+    "id": 2229,
     "files": [
-      "static/css/_app-pages-browser_components_AiMatchSetup_AiMatchSetup_tsx.css",
-      "static/chunks/_app-pages-browser_components_AiMatchSetup_AiMatchSetup_tsx.js"
+      "static/css/b3b6b885769b121c.css",
+      "static/chunks/2229.0bbce8f054a59710.js"
     ]
   },
   "components/GameSelector/GameSelector.tsx -> @/components/Lobby/Lobby": {
-    "id": "components/GameSelector/GameSelector.tsx -> @/components/Lobby/Lobby",
+    "id": 3039,
     "files": [
-      "static/css/_app-pages-browser_components_Lobby_Lobby_tsx.css",
-      "static/chunks/_app-pages-browser_components_Lobby_Lobby_tsx.js"
+      "static/css/4a2a1aeccb50fa60.css",
+      "static/css/5d182a0390458768.css",
+      "static/chunks/3039.a2ee633cf29f9352.js"
     ]
   },
   "components/GameSelector/GameSelector.tsx -> @/components/MatchResult/MatchResult": {
-    "id": "components/GameSelector/GameSelector.tsx -> @/components/MatchResult/MatchResult",
+    "id": 4763,
     "files": [
-      "static/css/_app-pages-browser_components_MatchResult_MatchResult_tsx.css",
-      "static/chunks/_app-pages-browser_components_MatchResult_MatchResult_tsx.js"
+      "static/css/1ac942a95daaf195.css",
+      "static/chunks/4763.c22f07dec9092d8a.js"
     ]
   },
   "components/GameSelector/GameSelector.tsx -> @/components/PlayerVsAiSetup/PlayerVsAiSetup": {
-    "id": "components/GameSelector/GameSelector.tsx -> @/components/PlayerVsAiSetup/PlayerVsAiSetup",
+    "id": 1819,
     "files": [
-      "static/css/_app-pages-browser_components_PlayerVsAiSetup_PlayerVsAiSetup_tsx.css",
-      "static/chunks/_app-pages-browser_components_PlayerVsAiSetup_PlayerVsAiSetup_tsx.js"
+      "static/css/4a2a1aeccb50fa60.css",
+      "static/css/d07a8e2a3b1c609c.css",
+      "static/chunks/1819.088efecee1bf1663.js"
     ]
   },
   "components/GameSelector/GameSelector.tsx -> @/components/PongGame/PongGame": {
-    "id": "components/GameSelector/GameSelector.tsx -> @/components/PongGame/PongGame",
+    "id": 3927,
     "files": [
-      "static/css/_app-pages-browser_components_PongGame_PongGame_tsx.css",
-      "static/chunks/_app-pages-browser_components_PongGame_PongGame_tsx.js"
+      "static/css/78602ee0835608b0.css",
+      "static/css/b96f75a376c5ccde.css",
+      "static/css/9e65c6183664ea9d.css",
+      "static/chunks/1183.ad348bb3a23f1733.js",
+      "static/chunks/3927.78d73faaa2e886d2.js"
     ]
   }
 }
