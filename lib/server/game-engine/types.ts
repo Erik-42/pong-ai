@@ -78,4 +78,8 @@ export interface MatchRuntimeState {
   /** Ms restantes avant le coup d’envoi (relatif, anti-décalage d’horloge client). */
   countdownRemainingMs?: number
   maxScore: number
+  /** Renvois raquette dans le rallye en cours (reset à chaque point). */
+  rallyHits: number
+  /** Palier de difficulté progressive (0 = vitesse / taille initiales). */
+  paceLevel: number
 }

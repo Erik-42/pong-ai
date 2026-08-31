@@ -1,10 +1,15 @@
-import { PONG_PACE } from '@/lib/game-pace'
+import { PADDLE_BASE_HEIGHT, PONG_PACE } from '@/lib/game-pace'
 import { COURT_PAD_X, COURT_PAD_Y, COURT_WALL_Y } from '@/lib/court-layout'
 import { getAIMove } from '@/lib/server/ai/registry'
 import {
   isMatchCountdownPending,
   refreshCountdownRemaining,
 } from '@/lib/server/game-engine/countdown'
+import {
+  clampBallVy,
+  onPaddleHit,
+  resetRallyPace,
+} from '@/lib/server/game-engine/rally-pace'
 import type {
   MatchConfig,
   MatchRuntimeState,
@@ -17,8 +22,6 @@ const PADDLE_HIT_Y_MARGIN = 2
 const PADDLE_LATE_SAVE_Y_MARGIN = 10
 /** Marge X (0 : le balayage AABB + rayon gère déjà le contact). */
 const PADDLE_HIT_X_MARGIN = 0
-/** |vy| max après un rebond. */
-const MAX_BALL_VY = 5.5
 /** Ticks d’attente avant de valider un but (laisse arriver paddleY ~130 ms). */
 const GOAL_GRACE_TICKS = 8
 
@@ -51,15 +54,15 @@ export class GameEngine {
       },
       paddles: {
         left: {
-          y: config.height / 2 - 50,
+          y: config.height / 2 - PADDLE_BASE_HEIGHT / 2,
           width: 12,
-          height: 100,
+          height: PADDLE_BASE_HEIGHT,
           speed: PONG_PACE.paddleSpeed,
         },
         right: {
-          y: config.height / 2 - 50,
+          y: config.height / 2 - PADDLE_BASE_HEIGHT / 2,
           width: 12,
-          height: 100,
+          height: PADDLE_BASE_HEIGHT,
           speed: PONG_PACE.paddleSpeed,
         },
       },
@@ -78,6 +81,8 @@ export class GameEngine {
       prepReady: false,
       countdownRemainingMs: 0,
       maxScore: config.maxScore,
+      rallyHits: 0,
+      paceLevel: 0,
     }
   }
 
@@ -280,7 +285,7 @@ export class GameEngine {
         Math.max(Math.abs(ball.vx), PONG_PACE.ballInitialVx * 0.85)
       )
       ball.x = paddleRight + r + 0.5
-      this.applyPaddleEnglish(ball, paddle, prevBallY)
+      this.handlePaddleReturn(state, paddle, prevBallY)
       return
     }
 
@@ -292,23 +297,29 @@ export class GameEngine {
       Math.max(Math.abs(ball.vx), PONG_PACE.ballInitialVx * 0.85)
     )
     ball.x = paddleLeft - r - 0.5
-    this.applyPaddleEnglish(ball, paddle, prevBallY)
+    this.handlePaddleReturn(state, paddle, prevBallY)
+  }
+
+  private handlePaddleReturn(
+    state: MatchRuntimeState,
+    paddle: MatchRuntimeState['paddles']['left'],
+    hitY: number
+  ) {
+    this.applyPaddleEnglish(state.ball, paddle, hitY, state.paceLevel)
+    onPaddleHit(state)
   }
 
   private applyPaddleEnglish(
     ball: MatchRuntimeState['ball'],
     paddle: MatchRuntimeState['paddles']['left'],
-    hitY: number
+    hitY: number,
+    paceLevel: number
   ) {
     const relative = (hitY - paddle.y) / paddle.height
     const clamped = Math.max(0, Math.min(1, relative))
     const spin = (clamped - 0.5) * 2
     ball.vy += spin * 0.9
-    if (ball.vy > MAX_BALL_VY) {
-      ball.vy = MAX_BALL_VY
-    } else if (ball.vy < -MAX_BALL_VY) {
-      ball.vy = -MAX_BALL_VY
-    }
+    ball.vy = clampBallVy(ball.vy, paceLevel)
   }
 
   private handleScore(state: MatchRuntimeState) {
@@ -485,11 +496,12 @@ export class GameEngine {
       )
       ball.x = paddleLeft - ball.radius - 0.5
     }
-    this.applyPaddleEnglish(ball, paddle, ball.y)
+    this.handlePaddleReturn(state, paddle, ball.y)
     return true
   }
 
   private resetBall(state: MatchRuntimeState, toward: number) {
+    resetRallyPace(state)
     state.ball.x = state.width / 2
     state.ball.y = state.height / 2
     state.ball.vx = PONG_PACE.ballServeVx * toward
