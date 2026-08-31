@@ -10,5 +10,8 @@ export const PONG_PACE = {
   paddleSpeed: 6.2,
 } as const
 
+/** Hauteur initiale des raquettes (px). */
+export const PADDLE_BASE_HEIGHT = 100
+
 /** Compte à rebours avant le lancement de la balle (tous modes). */
 export const MATCH_COUNTDOWN_MS = 3000

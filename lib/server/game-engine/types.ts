@@ -1,3 +1,5 @@
+import type { HandicapId } from '@/lib/handicap/handicap'
+
 export type GameMode = 'player-vs-player' | 'player-vs-ai' | 'ai-vs-ai' | 'ai-auto'
 export type GameStatus = 'waiting' | 'playing' | 'finished'
 export type PlayerSide = 'left' | 'right'
@@ -78,4 +80,10 @@ export interface MatchRuntimeState {
   /** Ms restantes avant le coup d’envoi (relatif, anti-décalage d’horloge client). */
   countdownRemainingMs?: number
   maxScore: number
+  /** Rampe de difficulté active pendant le rallye (ex. handicap_0). */
+  rallyHandicapId: HandicapId
+  /** Renvois raquette dans le rallye en cours (reset à chaque point). */
+  rallyHits: number
+  /** Palier atteint dans la rampe active (0 = vitesse / taille initiales). */
+  handicapLevel: number
 }
