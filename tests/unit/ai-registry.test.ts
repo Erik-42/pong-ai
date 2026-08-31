@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getAIMove } from '@/lib/server/ai/registry'
 import type { AIMoveContext } from '@/lib/server/ai/registry'
 
@@ -47,32 +47,46 @@ describe('getAIMove', () => {
   })
 
   it('random suit la balle (direction cohérente, pas un flip chaque tick)', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'))
+
     let downVotes = 0
     let upVotes = 0
-    for (let i = 0; i < 30; i += 1) {
-      const d = getAIMove(
-        'random',
-        baseContext({
-          ball: { x: 80, y: 520, vx: -2, vy: 0, radius: 8 },
-          paddle: { y: 40, width: 12, height: 100, speed: 6 },
-          targetX: 48,
-        })
-      )
-      const u = getAIMove(
-        'random',
-        baseContext({
-          ball: { x: 80, y: 40, vx: -2, vy: 0, radius: 8 },
-          paddle: { y: 420, width: 12, height: 100, speed: 6 },
-          targetX: 48,
-        })
-      )
-      expect([-1, 0, 1]).toContain(d)
-      expect([-1, 0, 1]).toContain(u)
-      if (d === 1) downVotes += 1
-      if (u === -1) upVotes += 1
+    try {
+      for (let i = 0; i < 30; i += 1) {
+        // timeNoise() bucketise sur ~220 ms — avancer le temps pour varier mood/deadzone
+        vi.advanceTimersByTime(250)
+
+        const d = getAIMove(
+          'random',
+          baseContext({
+            ball: { x: 80, y: 520, vx: -2, vy: 0, radius: 8 },
+            paddle: { y: 40, width: 12, height: 100, speed: 6 },
+            targetX: 48,
+          })
+        )
+        const u = getAIMove(
+          'random',
+          baseContext({
+            ball: { x: 80, y: 40, vx: -2, vy: 0, radius: 8 },
+            paddle: { y: 420, width: 12, height: 100, speed: 6 },
+            targetX: 48,
+          })
+        )
+        expect([-1, 0, 1]).toContain(d)
+        expect([-1, 0, 1]).toContain(u)
+        if (d === 1) downVotes += 1
+        if (u === -1) upVotes += 1
+      }
+      expect(downVotes).toBeGreaterThan(15)
+      expect(upVotes).toBeGreaterThan(15)
+    } finally {
+      vi.useRealTimers()
     }
-    expect(downVotes).toBeGreaterThan(15)
-    expect(upVotes).toBeGreaterThan(15)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
   })
 
   it('predictive et perfect renvoient une direction valide', () => {
