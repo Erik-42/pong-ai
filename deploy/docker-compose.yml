@@ -1,0 +1,40 @@
+# Compose déployé par la CI (staging basile / prod château).
+# Variables attendues sur l’hôte : DEPLOY_IMAGE, DEPLOY_TAG, HOST_PORT,
+# DATA_DIR, DB_CONTAINER_NAME, APP_CONTAINER_NAME, NETWORK_NAME, ENV_DIR.
+name: ${COMPOSE_PROJECT_NAME:-pong-ai}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ${DB_CONTAINER_NAME}
+    restart: unless-stopped
+    env_file:
+      - ${ENV_DIR}/.env.postgres
+    volumes:
+      - ${DATA_DIR}:/var/lib/postgresql/data
+    networks:
+      - internal
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  app:
+    image: ${DEPLOY_IMAGE}:${DEPLOY_TAG}
+    container_name: ${APP_CONTAINER_NAME}
+    restart: unless-stopped
+    env_file:
+      - ${ENV_DIR}/.env
+    ports:
+      - '127.0.0.1:${HOST_PORT}:3010'
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - internal
+
+networks:
+  internal:
+    name: ${NETWORK_NAME}
+    driver: bridge

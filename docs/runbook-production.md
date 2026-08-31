@@ -1,33 +1,43 @@
 # Runbook production — Pong AI
 
 Domaine cible : **https://pong-ai.basillecorp.dev**  
-Stack : Next.js (`next start`) + PostgreSQL + Nginx (TLS) + PM2 ou systemd.
+Stack : **Docker** (Next.js + Postgres) sur le **château** (`51.79.20.240`), Nginx TLS, déploiement via **GitLab CI/CD Basille**.
 
 > **Important** : un seul process Node en MVP (état match en mémoire). Ne pas scaler horizontalement sans Redis (phase 7).
 
 ---
 
-## 1. Prérequis VPS
+## 0. CI/CD (chemin normal)
 
-- Node.js **20 LTS** (ou 22)
-- PostgreSQL **16** (local Docker, service système, ou instance managée)
-- Nginx + Certbot (Let’s Encrypt)
-- Accès SSH + pare-feu : **22**, **80**, **443** ouverts ; **ne pas** exposer le port Node publiquement
+| Étape | Action |
+|-------|--------|
+| Dev | Branche `dev` → MR vers `staging` sur GitLab self-host |
+| Staging | Merge `staging` → pipeline **auto** → `https://pong-ai.staging.basillecorp.dev` (port **8099**) |
+| Prod | MR `staging` → `main`, tag `vX.Y.Z`, job **`deploy_prod`** → **Play** manuel |
 
-Répertoire suggéré : `$HOME/pong-ai` ou `/opt/pong-ai` (selon le VPS).
+- **Origin** : `ssh://git@gitlab.basillecorp.dev:2222/basille/apps/pong-ai.git` (voir `AGENTS.md`)
+- Pipeline : `.gitlab-ci.yml` — lint, `test:ci`, Trivy, build image, `scripts/ci-deploy-compose.sh`
+- Registry : `registry.basillecorp.dev/basille/apps/pong-ai:<sha>`
 
-Accès SSH, IP, port et utilisateur : **uniquement** dans `scripts/deploy.env`
-(local, gitignoré) ou secrets GitHub Actions — **jamais** commités dans le dépôt.
+**Premier déploiement** sur une machine : créer `.env` + `.env.postgres` dans `/opt/basille/apps/pong-ai/` (prod) ou `pong-ai-staging/` (staging) à partir de `deploy/env.production.example` — **hors git**.
 
-App : PM2 `pong-ai` sur le port Node configuré (souvent `3010`) · Postgres en local/Docker  
-Nginx : vhost du domaine · DNS A → IP du VPS (pas Vercel)  
-Smoke : `BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod` → `SMOKE_PROD_OK`
+Smoke : `BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod`
+
+---
+
+## 1. Prérequis hôte (château / basile)
+
+- Docker + Compose
+- Nginx + Certbot (vhost posé par la CI via `scripts/ensure-vhost.sh`)
+- Données Postgres : `/opt/basille/data/pong-ai/postgres` (prod)
+
+Répertoire app prod : `/opt/basille/apps/pong-ai`
 
 ---
 
 ## 2. Variables d’environnement
 
-Copier `deploy/env.production.example` vers `/opt/pong-ai/.env` et remplir :
+Copier `deploy/env.production.example` vers `/opt/basille/apps/pong-ai/.env` et `.env.postgres` (prod) :
 
 | Variable | Obligatoire | Rôle |
 |----------|-------------|------|
@@ -47,25 +57,17 @@ Sécurité (headers, rate-limit, checklist VPS) : **[security-production.md](./s
 
 ---
 
-## 3. Déploiement applicatif
+## 3. Déploiement manuel (secours — préférer la CI)
 
 ```bash
-sudo mkdir -p /opt/pong-ai
-sudo chown "$USER":"$USER" /opt/pong-ai
-cd /opt/pong-ai
-git clone <url-du-depot> .
-# ou : rsync / git pull
-
-cp deploy/env.production.example .env
-nano .env   # DATABASE_URL, NEXTAUTH_*
-
-npm ci
-npx prisma migrate deploy
-npx prisma generate
-npm run build
+cd /opt/basille/apps/pong-ai
+cp deploy/env.production.example .env   # puis éditer
+docker compose -f deploy/docker-compose.yml build   # ou pull registry
+docker compose -f deploy/docker-compose.yml up -d
+docker compose exec app npx prisma migrate deploy
 ```
 
-### Option A — PM2 (recommandé)
+### Ancien chemin PM2 (VPS basile, obsolète)
 
 ```bash
 npm i -g pm2

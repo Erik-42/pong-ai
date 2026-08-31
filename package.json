@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
+    "test:ci": "vitest run tests/unit",
     "test:watch": "vitest",
     "test:unit": "vitest run tests/unit",
     "postinstall": "prisma generate",

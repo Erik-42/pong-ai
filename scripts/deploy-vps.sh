@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# ⚠️  OBSOLÈTE — préférer GitLab CI/CD (voir AGENTS.md, .gitlab-ci.yml, deploy_prod Play).
+# Secours manuel uniquement si la CI est indisponible.
+#
 # Déploiement / mise à jour Pong AI sur le VPS.
 #
 # Usage :

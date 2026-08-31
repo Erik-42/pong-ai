@@ -1,0 +1,12 @@
+---
+description: Lire AGENTS.md — flux et règles Basille obligatoires pour tout agent
+alwaysApply: true
+---
+
+# Agents — Basille
+
+Tu DOIS suivre le fichier **`AGENTS.md`** à la racine de ce dépôt.
+
+- Origin git, MR, staging auto, prod manuelle, secrets, nommage : tout est dans `AGENTS.md`.
+- Sauf instruction **explicite** de l’utilisateur pour **cette** session, ne pas contourner ce fichier.
+- Ne pas inventer un second flux (push GitHub only, deploy prod auto, secrets dans git).

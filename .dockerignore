@@ -1,0 +1,20 @@
+# Build image Next.js — exclure bruit local et secrets
+node_modules
+.next
+.git
+.github
+.cursor
+.codacy
+*.md
+!README.md
+.env
+.env.*
+!.env.example
+scripts/deploy.env
+terminals
+home-*.png
+coverage
+dist
+build
+tmp
+.tmp*

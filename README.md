@@ -111,20 +111,18 @@ BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod
 
 ## Déploiement
 
-**Production** : VPS Node long-running — runbook détaillé dans [`docs/runbook-production.md`](docs/runbook-production.md).
+**Flux Basille** : GitLab self-host → staging auto → prod manuelle (`deploy_prod` Play). Voir [`AGENTS.md`](AGENTS.md) et [`docs/runbook-production.md`](docs/runbook-production.md).
 
-- **Domaine** : [https://pong-ai.basillecorp.dev](https://pong-ai.basillecorp.dev) → VPS `51.79.73.228` (phase 6 ✅)
-- **Templates** : `deploy/nginx/`, `deploy/systemd/`, `deploy/ecosystem.config.cjs`, `deploy/env.production.example`
-- **Smoke HTTPS** : `BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod` → `SMOKE_PROD_OK`
+| Env | URL | Port hôte |
+|-----|-----|-----------|
+| Staging | https://pong-ai.staging.basillecorp.dev | 8099 |
+| Prod | https://pong-ai.basillecorp.dev | 3010 (château Docker) |
 
-```bash
-npm ci && npx prisma migrate deploy && npm run build
-# VPS : export PATH="$HOME/.local/bin:$PATH"
-PORT=3010 pm2 start npm --name pong-ai -- start && pm2 save
-```
+- **Origin** : `ssh://git@gitlab.basillecorp.dev:2222/basille/apps/pong-ai.git`
+- **CI** : `.gitlab-ci.yml` — lint, `test:ci`, Trivy, image Docker, `scripts/ci-deploy-compose.sh`
+- **Smoke** : `BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod`
 
-Variables obligatoires : `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`.  
-Pusher (`PUSHER_*` / `NEXT_PUBLIC_PUSHER_*`) est optionnel (polling HTTP en filet).
+Variables obligatoires (fichiers `.env` sur l’hôte, hors git) : `DATABASE_URL`, `NEXTAUTH_URL`, `NEXTAUTH_SECRET`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`.
 
 **Preview Vercel** : démo possible uniquement avec Postgres + NextAuth correctement configurés ; **pas** la cible multijoueur (1 process Node requis pour l’état live).
 
