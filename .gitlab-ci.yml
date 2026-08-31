@@ -100,15 +100,18 @@ trivy_image:
     - apk add --no-cache openssh-client bash
     - mkdir -p ~/.ssh && chmod 700 ~/.ssh
     - |
-      if [ -z "${SSH_PRIVATE_KEY_PROD:-}" ]; then
-        echo "Variable SSH_PRIVATE_KEY_PROD absente (groupe GitLab basille, masked+protected)."
-        exit 1
-      fi
       KEYFILE=~/.ssh/basille_deploy
-      if [ -f "${SSH_PRIVATE_KEY_PROD}" ]; then
-        cp "${SSH_PRIVATE_KEY_PROD}" "$KEYFILE"
+      if [ -f /basille/cicd/id_ed25519 ]; then
+        cp /basille/cicd/id_ed25519 "$KEYFILE"
+      elif [ -n "${SSH_PRIVATE_KEY_PROD:-}" ]; then
+        if [ -f "${SSH_PRIVATE_KEY_PROD}" ]; then
+          cp "${SSH_PRIVATE_KEY_PROD}" "$KEYFILE"
+        else
+          printf '%s\n' "${SSH_PRIVATE_KEY_PROD}" | tr -d '\r' > "$KEYFILE"
+        fi
       else
-        printf '%s\n' "${SSH_PRIVATE_KEY_PROD}" | tr -d '\r' > "$KEYFILE"
+        echo "FATAL: clé SSH absente (/basille/cicd/id_ed25519 ou SSH_PRIVATE_KEY_PROD)"
+        exit 1
       fi
       chmod 600 "$KEYFILE"
       ssh-keyscan -H "${STAGING_SSH_HOST}" "${PROD_SSH_HOST}" >> ~/.ssh/known_hosts 2>/dev/null || true
