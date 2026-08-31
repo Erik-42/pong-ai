@@ -79,10 +79,11 @@ run_deploy() {
   docker compose -f deploy/docker-compose.yml up -d
 
   echo "==> Prisma migrate"
-  docker compose -f deploy/docker-compose.yml exec -T app npx prisma migrate deploy
+  docker compose -f deploy/docker-compose.yml exec -T app \
+    node node_modules/prisma/build/index.js migrate deploy
 
   if docker compose -f deploy/docker-compose.yml exec -T app test -f scripts/ensure-admin.cjs; then
-    docker compose -f deploy/docker-compose.yml exec -T app npm run admin:ensure || true
+    docker compose -f deploy/docker-compose.yml exec -T app node scripts/ensure-admin.cjs || true
   fi
 
   docker compose -f deploy/docker-compose.yml ps
@@ -147,8 +148,9 @@ export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME}"
 cd "${ENV_DIR}"
 docker compose -f deploy/docker-compose.yml pull app
 docker compose -f deploy/docker-compose.yml up -d
-docker compose -f deploy/docker-compose.yml exec -T app npx prisma migrate deploy
-docker compose -f deploy/docker-compose.yml exec -T app npm run admin:ensure 2>/dev/null || true
+docker compose -f deploy/docker-compose.yml exec -T app \
+  node node_modules/prisma/build/index.js migrate deploy
+docker compose -f deploy/docker-compose.yml exec -T app node scripts/ensure-admin.cjs 2>/dev/null || true
 docker compose -f deploy/docker-compose.yml ps
 curl -sS -o /dev/null -w "local_http=%{http_code}\\n" "http://127.0.0.1:${HOST_PORT}/" || true
 echo COMPOSE_DEPLOY_OK ${APP_CONTAINER_NAME}
