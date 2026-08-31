@@ -10,30 +10,18 @@
       "page": "/",
       "matchers": [
         {
-          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/login(\\.json|\\.rsc|\\.segments\\/.+\\.segment\\.rsc)?[\\/#\\?]?$",
-          "originalSource": "/login"
-        },
-        {
-          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/register(\\.json|\\.rsc|\\.segments\\/.+\\.segment\\.rsc)?[\\/#\\?]?$",
-          "originalSource": "/register"
-        },
-        {
-          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/admin(\\.json|\\.rsc|\\.segments\\/.+\\.segment\\.rsc)?[\\/#\\?]?$",
-          "originalSource": "/admin"
-        },
-        {
-          "regexp": "^(?:\\/(_next\\/data\\/[^/]{1,}))?\\/admin(?:\\/((?:[^\\/#\\?]+?)(?:\\/(?:[^\\/#\\?]+?))*))?(\\.json|\\.rsc|\\.segments\\/.+\\.segment\\.rsc)?[\\/#\\?]?$",
-          "originalSource": "/admin/:path*"
+          "regexp": "^/.*$",
+          "originalSource": "/:path*"
         }
       ],
       "wasm": [],
       "assets": [],
       "env": {
-        "__NEXT_BUILD_ID": "oOGCXRy6NEwm2A8POPddc",
+        "__NEXT_BUILD_ID": "development",
         "NEXT_SERVER_ACTIONS_ENCRYPTION_KEY": "8tlddsWQcCu8epVZtGdOJd7eU6NuehgWU2uduMHcL4E=",
-        "__NEXT_PREVIEW_MODE_ID": "a143f67f7431bb6dfa3112a4c1333f14",
-        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "fa6d3e6fb2921806fd966f01dca4652d75d1b59d5882b8816613674529dd3ada",
-        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "88a8aa50a629341872e3e61ed35eeba97b04d2a57263113df31665ef809e90d9"
+        "__NEXT_PREVIEW_MODE_ID": "d44df4fcf54703b3c09f15aed064acb4",
+        "__NEXT_PREVIEW_MODE_SIGNING_KEY": "95b8b3a2372ffa04ecbaa1dca8a2426612a3780b5ef66dceba7dc182049ce7e0",
+        "__NEXT_PREVIEW_MODE_ENCRYPTION_KEY": "feddb4b8e7966330559db5d5a0efcf30da0f89292ad160699a567643b750823c"
       }
     }
   },

@@ -13,7 +13,7 @@ export default function LandingPage() {
             <header className="landing-page__intro">
               <BrandTitle id="landing-page-title" size="hero" />
               <div className="landing-page__rule" aria-hidden="true" />
-              <p className="landing-page__tagline">JOUEZ. DÉFIEZ. APPRENEZ.</p>
+              <p className="landing-page__tagline">JOUEZ. DÉFIEZ. AMUSEZ-VOUS !</p>
             </header>
 
             <p className="landing-page__lead">
@@ -48,7 +48,7 @@ export default function LandingPage() {
 
             <div className="landing-page__cta">
               <Link className="landing-page__play" href="/play">
-                JOUER MAINTENANT <span aria-hidden="true">&gt;</span>
+                PLAY NOW <span aria-hidden="true">&gt;</span>
               </Link>
               <p className="landing-page__reassure">
                 AUCUN TÉLÉCHARGEMENT. AUCUNE INSCRIPTION. JUSTE DU PONG.
