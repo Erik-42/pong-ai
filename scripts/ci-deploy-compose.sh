@@ -104,7 +104,8 @@ fi
 # Château : registry GitLab en local (127.0.0.1:5050). Le FQDN public passe par Nginx ops → 403.
 REGISTRY_LOGIN="\${CI_REGISTRY}"
 DEPLOY_IMAGE="${IMAGE}"
-if curl -sf --max-time 2 http://127.0.0.1:5050/v2/ >/dev/null 2>&1; then
+local_registry_code="$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:5050/v2/ || true)"
+if [[ "\${local_registry_code}" == "401" || "\${local_registry_code}" == "200" ]]; then
   REGISTRY_LOGIN="127.0.0.1:5050"
   DEPLOY_IMAGE="\${DEPLOY_IMAGE/registry.basillecorp.dev/127.0.0.1:5050}"
 fi
