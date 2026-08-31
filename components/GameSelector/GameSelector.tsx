@@ -7,6 +7,7 @@ import Modal from '@/components/Modal/Modal'
 import LeaderboardList from '@/components/LeaderboardList/LeaderboardList'
 import ResultsList from '@/components/ResultsList/ResultsList'
 import BrandTitle from '@/components/BrandTitle/BrandTitle'
+import GameControlsHint from '@/components/GameControlsHint/GameControlsHint'
 import LiveActivity from '@/components/LiveActivity/LiveActivity'
 import Stats from '@/components/Stats/Stats'
 import type { MatchFinishedPayload, PongApiMode } from '@/types/pong-ui'
@@ -705,6 +706,8 @@ export default function GameSelector() {
                 </Link>
               </div>
             ) : null}
+
+            <GameControlsHint />
           </div>
 
           <div className="game-selector__aside game-selector__aside--live">

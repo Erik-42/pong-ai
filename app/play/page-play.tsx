@@ -2,7 +2,7 @@ import GameSelector from '@/components/GameSelector/GameSelector'
 
 export default function PlayPage() {
   return (
-    <main>
+    <main className="play-page">
       <GameSelector />
     </main>
   )
