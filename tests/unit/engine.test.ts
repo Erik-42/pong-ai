@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { GameEngine } from '@/lib/server/game-engine/engine'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
-import { PONG_PACE } from '@/lib/game-pace'
+import { MATCH_WIN_SCORE, PONG_PACE } from '@/lib/game-pace'
 
-function makePlayingMatch(engine: GameEngine, maxScore = 7): MatchRuntimeState {
+function makePlayingMatch(engine: GameEngine, maxScore = MATCH_WIN_SCORE): MatchRuntimeState {
   const state = engine.createMatch({
     id: 'test-match',
     mode: 'player-vs-ai',
@@ -28,7 +28,7 @@ describe('GameEngine', () => {
       mode: 'ai-vs-ai',
       width: 800,
       height: 600,
-      maxScore: 7,
+      maxScore: MATCH_WIN_SCORE,
       left: { kind: 'ai', aiType: 'random' },
       right: { kind: 'ai', aiType: 'chaser' },
     })
@@ -54,7 +54,7 @@ describe('GameEngine', () => {
       mode: 'player-vs-player',
       width: 800,
       height: 600,
-      maxScore: 7,
+      maxScore: MATCH_WIN_SCORE,
       left: { kind: 'human', userId: 'a' },
       right: { kind: 'human' },
     })
@@ -84,16 +84,16 @@ describe('GameEngine', () => {
     expect(state.ball.x).toBe(state.width / 2)
   })
 
-  it('termine la partie au score max', () => {
-    const state = makePlayingMatch(engine, 2)
-    state.score.left = 1
+  it('termine la partie au 10e point', () => {
+    const state = makePlayingMatch(engine, MATCH_WIN_SCORE)
+    state.score.left = MATCH_WIN_SCORE - 1
     // Hors zone raquette pour ne pas rebondir avant le point
     state.ball.y = 10
     state.paddles.right.y = 400
     state.ball.x = 801
     state.ball.vx = PONG_PACE.ballInitialVx
     engine.tick(state)
-    expect(state.score.left).toBe(2)
+    expect(state.score.left).toBe(MATCH_WIN_SCORE)
     expect(state.status).toBe('finished')
     expect(state.winner).toBe('left')
   })

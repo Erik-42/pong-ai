@@ -1,3 +1,4 @@
+import { MATCH_WIN_SCORE } from '@/lib/game-pace'
 import { GameEngine } from '@/lib/server/game-engine/engine'
 import { startMatchCountdown } from '@/lib/server/game-engine/countdown'
 import type {
@@ -31,7 +32,7 @@ class MatchStore {
       mode: payload.mode,
       width: 800,
       height: 600,
-      maxScore: 7,
+      maxScore: MATCH_WIN_SCORE,
       left: {
         kind: payload.leftKind,
         aiType: payload.leftAiType,

@@ -3,7 +3,7 @@
 **Objectif** : Pong web multijoueur temps réel (comptes, classement, historique, modes IA, rendu rétro), jouable de bout en bout sur `https://pong-ai.basillecorp.dev`.
 
 **État actuel** : Phases 0–7 livrées. Phase 6 validée (DNS VPS + smoke HTTPS OK, 6 août 2026). Phase 8 = backlog évolutions. Phase 9 = mobile (partiellement avancée : boutons tactiles haut/bas).  
-**Dernière mise à jour** : 9 août 2026  
+**Dernière mise à jour** : 31 août 2026  
 **Fichier unique** : ce document est la **seule** source de vérité roadmap du projet.
 
 ---
@@ -190,9 +190,23 @@ Idées produit au-delà du MVP. À prioriser au cas par cas (pas d’ordre figé
 - [ ] Défier / prendre le vainqueur d’une partie (file « roi de la colline »)
 - [ ] Demander la revanche à son adversaire (invite post-match acceptée / refusée)
 
-### Formats compétitifs
-- [ ] Séries en trois matchs (best-of-3)
-- [ ] Organiser des tournois (brackets, inscription, progression, podium)
+### Formats de partie (options au menu / lobby)
+
+Choix proposé avant de lancer ou rejoindre une partie (PvP, PvIA, IAvIA). Chaque format définit la durée et la structure de la session, pas seulement le mode joueurs/IA.
+
+- [x] **Partie rapide** — une seule partie standard (format actuel : premier à 10 points, affichage CRT 00–09). Point de départ pour les autres formats.
+- [ ] **Partie en 3 manches** — les mêmes adversaires enchaînent **trois parties** d’affilée ; celui qui en remporte le plus gagne la série (ex. 2–1). Entre les manches : écran intermédiaire (score de série, courte pause), persistance du vainqueur de série en base, CTA revanche / retour menu.
+- [ ] **Tournoi** — le joueur rejoint un **tournoi multi-joueurs** : chaque vainqueur d’un match affronte le vainqueur d’un autre match, et ainsi de suite jusqu’à la **finale**. Livrables cibles : création / inscription tournoi, bracket (simple élimination), file d’attente des matchs, progression automatique des gagnants, podium et historique tournoi.
+
+#### Détail technique (backlog)
+- [ ] Modèle de données : `MatchSeries` (best-of-3), `Tournament`, `TournamentBracket`, lien `Game` ↔ parent série / tournoi
+- [ ] API : créer / rejoindre avec `format: 'quick' | 'best-of-3' | 'tournament'`
+- [ ] UI menu `/play` : sélecteur de format + règles affichées avant le coup d’envoi
+- [ ] Règles serveur : enchaînement des manches sans changer d’adversaires ; clôture tournoi quand un seul vainqueur reste
+
+### Formats compétitifs (extensions)
+- [ ] Tournois avancés : double élimination, tailles variables (4 / 8 / 16 joueurs), inscriptions fermées à heure fixe
+- [ ] Podium public et page récap d’un tournoi terminé
 
 ### Streaming
 - [ ] Diffuser sur Twitch et d’autres plateformes (overlay / OBS, clés API, branding match)

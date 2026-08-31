@@ -7,7 +7,7 @@ import {
   resetRallyPace,
 } from '@/lib/server/game-engine/rally-pace'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
-import { PADDLE_BASE_HEIGHT, PONG_PACE } from '@/lib/game-pace'
+import { PADDLE_BASE_HEIGHT, PONG_PACE, MATCH_WIN_SCORE } from '@/lib/game-pace'
 import { DEFAULT_RALLY_HANDICAP_ID, HANDICAP_0 } from '@/lib/handicap/handicap'
 
 function makeRallyState(): MatchRuntimeState {
@@ -49,7 +49,7 @@ function makeRallyState(): MatchRuntimeState {
     startedAt: Date.now(),
     updatedAt: Date.now(),
     lastSpectatorAt: Date.now(),
-    maxScore: 7,
+    maxScore: MATCH_WIN_SCORE,
     rallyHandicapId: DEFAULT_RALLY_HANDICAP_ID,
     rallyHits: 0,
     handicapLevel: 0,

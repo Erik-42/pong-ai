@@ -122,7 +122,7 @@ describe('API flow (intégration)', () => {
         finished = true
         expect(
           data.liveMatch.score.left + data.liveMatch.score.right
-        ).toBeGreaterThanOrEqual(7)
+        ).toBeGreaterThanOrEqual(10)
         break
       }
       await new Promise((r) => setTimeout(r, 400))

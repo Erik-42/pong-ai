@@ -1,4 +1,5 @@
 import type { GameThemeTokens } from '@/lib/game-theme/game-theme'
+import { clampMatchScoreDisplay } from '@/lib/game-pace'
 
 /**
  * Dessine un score sur 2 chiffres en blocs carrés (style Pong / 7 segments pixel).
@@ -104,7 +105,7 @@ function digitWidth(cell: number, gap: number) {
 }
 
 /**
- * Dessine un score 00–99 centré horizontalement sur `centerX`.
+ * Dessine un score 00–09 centré horizontalement sur `centerX`.
  * Les carrés d’un même chiffre sont jointifs (gap = 0 par défaut).
  */
 export function drawSquareScore(
@@ -117,10 +118,7 @@ export function drawSquareScore(
   gap = 0,
   glow = false
 ) {
-  const text = String(Math.max(0, Math.min(99, Math.floor(value)))).padStart(
-    2,
-    '0'
-  )
+  const text = String(clampMatchScoreDisplay(value)).padStart(2, '0')
   const digitW = digitWidth(cell, gap)
   const spacing = cell * 2
   const totalW = digitW * 2 + spacing

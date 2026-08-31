@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MATCH_COUNTDOWN_MS } from '@/lib/game-pace'
+import { MATCH_COUNTDOWN_MS, MATCH_WIN_SCORE } from '@/lib/game-pace'
 import {
   armMatchCountdown,
   startMatchCountdown,
@@ -15,7 +15,7 @@ describe('match countdown', () => {
       mode: 'player-vs-ai',
       width: 800,
       height: 600,
-      maxScore: 7,
+      maxScore: MATCH_WIN_SCORE,
       left: { kind: 'human', userId: 'u1' },
       right: { kind: 'ai', aiType: 'chaser' },
     })
@@ -36,7 +36,7 @@ describe('match countdown', () => {
       mode: 'ai-vs-ai',
       width: 800,
       height: 600,
-      maxScore: 7,
+      maxScore: MATCH_WIN_SCORE,
       left: { kind: 'ai', aiType: 'chaser' },
       right: { kind: 'ai', aiType: 'predictive' },
     })
@@ -57,7 +57,7 @@ describe('match countdown', () => {
       mode: 'player-vs-player',
       width: 800,
       height: 600,
-      maxScore: 7,
+      maxScore: MATCH_WIN_SCORE,
       left: { kind: 'human', userId: 'a' },
       right: { kind: 'human', userId: 'b' },
     })
