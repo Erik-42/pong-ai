@@ -6,6 +6,7 @@ import { prisma } from '@/lib/server/prisma'
 import { requireAdmin } from '@/lib/server/admin/require-admin'
 import { purgeUserRuntime } from '@/lib/server/admin/purge-user-runtime'
 import { clientIp, rateLimit } from '@/lib/server/http/rate-limit'
+import type { IdRouteParams } from '@/lib/server/http/route-params'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,7 +20,7 @@ const resetSchema = z.object({
   newPassword: z.string().min(8).max(128).optional(),
 })
 
-type RouteParams = { params: { id: string } }
+type RouteParams = IdRouteParams
 
 async function loadTarget(id: string, adminId: string) {
   const target = await prisma.user.findUnique({
@@ -51,6 +52,7 @@ async function loadTarget(id: string, adminId: string) {
 /** PATCH /api/admin/users/[id] — bloquer / débloquer. */
 export async function PATCH(request: Request, { params }: RouteParams) {
   try {
+    const { id } = await params
     const gate = await requireAdmin()
     if (!gate.ok) {
       return NextResponse.json(
@@ -83,7 +85,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'Action invalide.' }, { status: 400 })
     }
 
-    const loaded = await loadTarget(params.id, gate.adminId)
+    const loaded = await loadTarget(id, gate.adminId)
     if ('error' in loaded && loaded.error) {
       return loaded.error
     }
@@ -117,6 +119,7 @@ export async function PATCH(request: Request, { params }: RouteParams) {
  */
 export async function POST(request: Request, { params }: RouteParams) {
   try {
+    const { id } = await params
     const gate = await requireAdmin()
     if (!gate.ok) {
       return NextResponse.json(
@@ -149,7 +152,7 @@ export async function POST(request: Request, { params }: RouteParams) {
       return NextResponse.json({ error: 'Action invalide.' }, { status: 400 })
     }
 
-    const loaded = await loadTarget(params.id, gate.adminId)
+    const loaded = await loadTarget(id, gate.adminId)
     if ('error' in loaded && loaded.error) {
       return loaded.error
     }
@@ -182,6 +185,7 @@ export async function POST(request: Request, { params }: RouteParams) {
 /** DELETE /api/admin/users/[id] — suppression définitive. */
 export async function DELETE(request: Request, { params }: RouteParams) {
   try {
+    const { id } = await params
     const gate = await requireAdmin()
     if (!gate.ok) {
       return NextResponse.json(
@@ -202,7 +206,7 @@ export async function DELETE(request: Request, { params }: RouteParams) {
       )
     }
 
-    const loaded = await loadTarget(params.id, gate.adminId)
+    const loaded = await loadTarget(id, gate.adminId)
     if ('error' in loaded && loaded.error) {
       return loaded.error
     }

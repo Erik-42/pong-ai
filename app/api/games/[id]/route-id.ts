@@ -6,6 +6,7 @@ import {
   getGameById,
   updateGame,
 } from '@/lib/server/games/game-service'
+import type { IdRouteParams } from '@/lib/server/http/route-params'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,12 +30,13 @@ function isParticipant(
 /** Snapshot live — parties avec humains : réservées aux participants. */
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: IdRouteParams
 ) {
   try {
+    const { id } = await params
     ensureMatchTickerStarted()
     const session = await getAuthSession()
-    const result = await getGameById(params.id)
+    const result = await getGameById(id)
     if (!result.ok) {
       return NextResponse.json(
         { error: result.message },
@@ -67,13 +69,14 @@ export async function GET(
 
 export async function PUT(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: IdRouteParams
 ) {
   try {
+    const { id } = await params
     ensureMatchTickerStarted()
     const session = await getAuthSession()
     const body = await request.json()
-    const result = await updateGame(params.id, body, session?.user?.id)
+    const result = await updateGame(id, body, session?.user?.id)
 
     if (!result.ok) {
       return NextResponse.json(
@@ -83,7 +86,7 @@ export async function PUT(
     }
 
     return NextResponse.json({
-      gameId: params.id,
+      gameId: id,
       match: result.data.match,
     })
   } catch {
@@ -96,11 +99,12 @@ export async function PUT(
 
 export async function DELETE(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: IdRouteParams
 ) {
   try {
+    const { id } = await params
     const session = await getAuthSession()
-    const result = await deleteGame(params.id, session?.user?.id)
+    const result = await deleteGame(id, session?.user?.id)
     if (!result.ok) {
       return NextResponse.json(
         { error: result.message },

@@ -26,8 +26,8 @@
     "@auth/prisma-adapter": "^2.11.2",
     "@prisma/client": "5.22.0",
     "bcryptjs": "^3.0.3",
-    "next": "^14.0.0",
-    "next-auth": "^4.24.14",
+    "next": "15.5.16",
+    "next-auth": "4.24.15",
     "prisma": "5.22.0",
     "pusher": "^5.3.3",
     "pusher-js": "^8.5.0",
@@ -42,8 +42,13 @@
     "@types/react-dom": "^18.2.0",
     "@types/uuid": "^9.0.5",
     "eslint": "^8.52.0",
-    "eslint-config-next": "^14.0.0",
+    "eslint-config-next": "15.5.16",
     "typescript": "^5.2.0",
     "vitest": "^3.2.4"
+  },
+  "overrides": {
+    "form-data": "4.0.6",
+    "nanoid": "3.3.18",
+    "postcss": "8.5.18"
   }
 }
