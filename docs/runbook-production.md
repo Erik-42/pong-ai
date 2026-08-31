@@ -19,7 +19,7 @@ Stack : **Docker** (Next.js + Postgres) sur le **château** (`51.79.20.240`), Ng
 - Pipeline : `.gitlab-ci.yml` — lint, `test:ci`, Trivy, build image, `scripts/ci-deploy-compose.sh`
 - Registry : `registry.basillecorp.dev/basille/apps/pong-ai:<sha>`
 
-**Premier déploiement** sur une machine : créer `.env` + `.env.postgres` dans `/opt/basille/apps/pong-ai/` (prod) ou `pong-ai-staging/` (staging) à partir de `deploy/env.production.example` — **hors git**.
+**Premier déploiement** sur une machine : créer `.env` + `.env.postgres` dans `/opt/basille/apps/pong-ai/` (prod) ou `pong-ai-staging/` (staging) à partir de `deploy/env.production.example` — **hors git**. La CI déploie via **SSH** sur l’hôte (les fichiers ne sont pas dans le conteneur runner).
 
 Smoke : `BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod`
 

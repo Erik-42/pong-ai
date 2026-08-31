@@ -59,6 +59,7 @@ export async function GET(request: Request) {
 
 export async function POST(request: Request) {
   try {
+    ensureMatchTickerStarted()
     const ip = clientIp(request)
     const limited = rateLimit(`games-create:${ip}`, 30, 60 * 1000)
     if (!limited.ok) {

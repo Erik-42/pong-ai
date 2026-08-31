@@ -6,7 +6,7 @@
  *   BASE_URL=https://pong-ai.basillecorp.dev npm run smoke:prod
  *   BASE_URL=http://127.0.0.1:3010 npm run smoke:prod
  *
- * Vérifie : home, register, login, PvIA create+finish, results, leaderboard, ai/stats.
+ * Vérifie : home, register, login, ai-auto create+finish, results, leaderboard, ai/stats.
  * PvP 2 navigateurs reste manuel (voir docs/smoke-prod.md).
  */
 
@@ -100,51 +100,44 @@ async function main() {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      mode: 'player-vs-ai',
-      player1AI: 'player',
+      mode: 'ai-auto',
+      player1AI: 'random',
       player2AI: 'chaser',
     }),
   })
   const created = await createRes.json().catch(() => ({}))
   if (createRes.status !== 201 || !created?.game?.id) {
-    fail(`create PvIA ${createRes.status} ${JSON.stringify(created)}`)
+    fail(`create ai-auto ${createRes.status} ${JSON.stringify(created)}`)
     process.exit(1)
   }
   const gameId = created.game.id
-  ok(`create PvIA game=${gameId}`)
+  ok(`create ai-auto game=${gameId}`)
 
-  // Accélérer / terminer : attendre finished (moteur serveur) ou forcer finish
+  // Attendre la fin côté moteur (IA vs IA — finish exige status finished, pas de raccourci)
   let finished = false
+  let lastStatus = 'unknown'
   const deadline = Date.now() + 120_000
+  let polls = 0
   while (Date.now() < deadline) {
+    if (polls % 5 === 0) {
+      await fetch(`${BASE}/api/activity`, { cache: 'no-store' }).catch(() => null)
+    }
+    polls += 1
     const snap = await fetch(`${BASE}/api/games/${gameId}`, { cache: 'no-store' })
     const data = await snap.json().catch(() => ({}))
+    lastStatus = data?.liveMatch?.status ?? (snap.ok ? 'no-live' : `http-${snap.status}`)
     if (data?.liveMatch?.status === 'finished') {
       finished = true
       break
     }
-    await new Promise((r) => setTimeout(r, 500))
+    await new Promise((r) => setTimeout(r, 400))
   }
 
   if (!finished) {
-    const fin = await jar.fetch(`${BASE}/api/games/${gameId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'finish' }),
-    })
-    if (!fin.ok) {
-      fail(`finish forcé ${fin.status}`)
-    } else {
-      ok('finish forcé (match non terminé naturellement)')
-      finished = true
-    }
+    fail(`match ai-auto non terminé (${lastStatus} après ${polls} polls)`)
   } else {
     ok('match finished (moteur)')
-    await jar.fetch(`${BASE}/api/games/${gameId}`, {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'finish' }),
-    })
+    // persistFinishedMatch est déjà appelé par tickMatch à la fin — pas de finish PUT obligatoire
   }
 
   const results = await jar.fetch(`${BASE}/api/results`)
