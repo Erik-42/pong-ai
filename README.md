@@ -130,7 +130,19 @@ Variables obligatoires (fichiers `.env` sur l’hôte, hors git) : `DATABASE_URL
 
 ## Licence
 
-Ce projet est distribué sous licence GNU GPL v3 (voir `LICENSE.txt` si présent).
+**Copyright © 2026 Basille_Corp. Tous droits réservés.**
+
+Le code source, les assets graphiques, la documentation et l’ensemble des éléments de **Pong AI** sont protégés par le droit d’auteur. Aucune licence open source n’est accordée.
+
+Sauf autorisation écrite préalable de l’éditeur, il est interdit de :
+
+- copier, modifier ou distribuer le logiciel ou une partie de celui-ci ;
+- décompiler, désassembler ou tenter d’extraire le code source ;
+- utiliser le projet à des fins commerciales ou de redistribution.
+
+La consultation du dépôt ne confère aucun droit d’usage au-delà de l’utilisation du service en ligne tel que décrit dans les [CGU](https://pong-ai.basillecorp.dev/legal/cgu).
+
+Pour toute demande de licence ou de réutilisation : [mesen.erik@gmail.com](mailto:mesen.erik@gmail.com) ou [contact@pong-ai.basillecorp.dev](mailto:contact@pong-ai.basillecorp.dev).
 
 <p align="right">(<a href="#readme-top">retour en haut</a>)</p>
 
@@ -153,7 +165,7 @@ Ce projet est distribué sous licence GNU GPL v3 (voir `LICENSE.txt` si présent
 </a>  
 <p></p>
 <p></p>
-<a href = 'https://basillecorp.dev'> <img width = '32px' align= 'center' src="https://raw.githubusercontent.com/rahulbanerjee26/githubAboutMeGenerator/main/icons/portfolio.png"/> basillecorp.dev</a>
+<a href = 'https://basillecorp.dev'> <img width = '32px' align= 'center' src="./assets/logos/corp/logo-basille_corp.svg"/> basillecorp.dev</a>
 
 mesen.erik@gmail.com
 
