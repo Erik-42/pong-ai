@@ -101,9 +101,17 @@ if [[ ! -f "${ENV_DIR}/.env" || ! -f "${ENV_DIR}/.env.postgres" ]]; then
   exit 1
 fi
 
-echo "\${CI_REGISTRY_PASSWORD}" | docker login -u "\${CI_REGISTRY_USER}" --password-stdin "\${CI_REGISTRY}"
+# Château : registry GitLab en local (127.0.0.1:5050). Le FQDN public passe par Nginx ops → 403.
+REGISTRY_LOGIN="\${CI_REGISTRY}"
+DEPLOY_IMAGE="${IMAGE}"
+if curl -sf --max-time 2 http://127.0.0.1:5050/v2/ >/dev/null 2>&1; then
+  REGISTRY_LOGIN="127.0.0.1:5050"
+  DEPLOY_IMAGE="\${DEPLOY_IMAGE/registry.basillecorp.dev/127.0.0.1:5050}"
+fi
+export DEPLOY_IMAGE
 
-export DEPLOY_IMAGE="${IMAGE}"
+echo "\${CI_REGISTRY_PASSWORD}" | docker login -u "\${CI_REGISTRY_USER}" --password-stdin "\${REGISTRY_LOGIN}"
+
 export DEPLOY_TAG="${TAG}"
 export HOST_PORT="${HOST_PORT}"
 export DATA_DIR="${DATA_DIR}"
