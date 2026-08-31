@@ -248,7 +248,7 @@
 .pong-game__canvas {
   display: block;
   box-sizing: border-box;
-  background-color: #000;
+  background-color: var(--game-phosphor-bg, #040c07);
 }
 
 @media (max-width: 768px) {

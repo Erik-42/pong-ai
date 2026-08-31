@@ -7,9 +7,10 @@ export function blitCrtBarrel(
   source: CanvasImageSource,
   width: number,
   height: number,
-  strength = 0.16
+  strength = 0.16,
+  background = '#040c07'
 ) {
-  dest.fillStyle = '#040c07'
+  dest.fillStyle = background
   dest.fillRect(0, 0, width, height)
 
   const slices = 72

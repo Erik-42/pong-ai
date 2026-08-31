@@ -1,0 +1,69 @@
+/**
+ * Thème de jeu par défaut — phosphore vert, tube CRT, scanlines.
+ * Racine : appliquer la classe `.theme_original` sur la zone d’écran de jeu.
+ */
+.theme_original {
+  --game-theme-id: theme_original;
+
+  /* Canvas — phosphore */
+  --game-phosphor-bg: #040c07;
+  --game-phosphor-ink: #ffffff;
+  --game-phosphor-bright: #ffffff;
+  --game-phosphor-bright-halo: rgba(255, 255, 255, 1);
+  --game-barrel-strength: 0.11;
+
+  /* Overlays canvas (pause, compte à rebours, attente) */
+  --game-countdown-color: #a2d149;
+  --game-overlay-waiting: rgba(0, 0, 0, 0.35);
+  --game-overlay-countdown: rgba(0, 0, 0, 0.45);
+  --game-overlay-pause: rgba(0, 0, 0, 0.5);
+  --game-loading-bg: #000000;
+  --game-loading-ink: #888888;
+
+  /* Cadre CRT */
+  --game-crt-mask: url('/crt-outer-mask-v8.png');
+  --game-crt-bezel: url('/crt-bezel-v8.png');
+  --game-crt-tube-bg: #000000;
+  --game-crt-screen-bg: #040c07;
+  --game-crt-canvas-bg: #040c07;
+  --game-crt-drop-shadow: 0 0 18px rgba(255, 255, 255, 0.04);
+  --game-crt-screen-radius: 9% / 13%;
+  --game-crt-phosphor-gradient: radial-gradient(
+    72% 68% at 50% 48%,
+    rgba(95, 175, 65, 0.05) 0%,
+    rgba(40, 95, 35, 0.025) 50%,
+    rgba(6, 24, 10, 0.05) 100%
+  );
+  --game-crt-scanline-gradient: repeating-linear-gradient(
+    to bottom,
+    rgba(180, 230, 160, 0.03) 0,
+    rgba(180, 230, 160, 0.03) 1px,
+    rgba(0, 18, 6, 0.22) 1px,
+    rgba(0, 18, 6, 0.22) 3px
+  );
+  --game-crt-scanline-opacity: 0.45;
+  --game-crt-scanline-opacity-mobile: 0.35;
+  --game-crt-grain-opacity: 0.07;
+  --game-crt-vignette-gradient: radial-gradient(
+    78% 72% at 50% 48%,
+    transparent 38%,
+    rgba(0, 18, 6, 0.18) 68%,
+    rgba(0, 8, 2, 0.55) 100%
+  );
+  --game-crt-glass-edge-shadow:
+    inset 0 0 0 1px rgba(170, 220, 140, 0.06),
+    inset 1px 2px 0 0 rgba(190, 235, 160, 0.04),
+    inset 0 0 28px 8px rgba(0, 0, 0, 0.45),
+    inset 0 0 55px 16px rgba(0, 0, 0, 0.28),
+    inset 0 0 80px 20px rgba(40, 90, 30, 0.04);
+  --game-crt-roll-gradient: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(200, 240, 180, 0.025) 30%,
+    rgba(230, 255, 210, 0.12) 48%,
+    rgba(180, 230, 140, 0.05) 60%,
+    transparent 100%
+  );
+  --game-crt-roll-opacity: 0.65;
+  --game-crt-roll-opacity-mobile: 0.5;
+}

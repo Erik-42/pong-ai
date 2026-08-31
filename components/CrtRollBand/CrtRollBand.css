@@ -10,16 +10,9 @@
   top: 0;
   z-index: 3;
   height: 13%;
-  background: linear-gradient(
-    to bottom,
-    transparent 0%,
-    rgba(200, 240, 180, 0.025) 30%,
-    rgba(230, 255, 210, 0.12) 48%,
-    rgba(180, 230, 140, 0.05) 60%,
-    transparent 100%
-  );
+  background: var(--game-crt-roll-gradient);
   mix-blend-mode: screen;
-  opacity: 0.65;
+  opacity: var(--game-crt-roll-opacity, 0.65);
   transform-origin: center center;
   animation: crt-roll-band-move var(--crt-roll-dur) linear 1 forwards;
   will-change: transform;
@@ -38,7 +31,7 @@
 
 @media (max-width: 480px) {
   .crt-roll-band {
-    opacity: 0.5;
+    opacity: var(--game-crt-roll-opacity-mobile, 0.5);
   }
 }
 

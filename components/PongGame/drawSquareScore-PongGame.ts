@@ -1,7 +1,4 @@
-import {
-  CRT_PHOSPHOR_BRIGHT,
-  CRT_PHOSPHOR_BRIGHT_HALO,
-} from '@/lib/court-layout'
+import type { GameThemeTokens } from '@/lib/game-theme/game-theme'
 
 /**
  * Dessine un score sur 2 chiffres en blocs carrés (style Pong / 7 segments pixel).
@@ -115,6 +112,7 @@ export function drawSquareScore(
   value: number,
   centerX: number,
   top: number,
+  theme: GameThemeTokens,
   cell = 10,
   gap = 0,
   glow = false
@@ -129,10 +127,10 @@ export function drawSquareScore(
   let x = centerX - totalW / 2
   const y = top
 
-  ctx.fillStyle = CRT_PHOSPHOR_BRIGHT
+  ctx.fillStyle = theme.phosphorBright
   if (glow) {
     ctx.save()
-    ctx.shadowColor = CRT_PHOSPHOR_BRIGHT_HALO
+    ctx.shadowColor = theme.phosphorBrightHalo
     ctx.shadowBlur = 28
     for (const ch of text) {
       drawDigit(ctx, ch, x, y, cell, gap)

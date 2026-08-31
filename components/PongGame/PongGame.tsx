@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
+import '@/lib/game-theme/game-theme.css'
 import './PongGame.css'
 import type { MatchRuntimeState } from '@/lib/server/game-engine/types'
 import { useLiveMatch } from '@/components/PongGame/useLiveMatch-PongGame'
@@ -54,10 +55,12 @@ import {
   COURT_LINE_GAP,
   COURT_PAD_X,
   COURT_SCORE_TOP,
-  CRT_BARREL_STRENGTH,
-  CRT_PHOSPHOR_BG,
-  CRT_PHOSPHOR_INK,
 } from '@/lib/court-layout'
+import {
+  GAME_THEME_ORIGINAL_CLASS,
+  readGameThemeTokens,
+  type GameThemeTokens,
+} from '@/lib/game-theme/game-theme'
 
 interface PongGameProps {
   /** Toujours fourni : la physique locale sans gameId a été retirée. */
@@ -112,15 +115,16 @@ function drawServerFrame(
   countdownEndsAt: number | null,
   goalFlash: GoalFlash | null,
   buffer: HTMLCanvasElement,
-  bufferCtx: CanvasRenderingContext2D
+  bufferCtx: CanvasRenderingContext2D,
+  theme: GameThemeTokens
 ) {
   const w = canvas.width
   const h = canvas.height
 
-  bufferCtx.fillStyle = CRT_PHOSPHOR_BG
+  bufferCtx.fillStyle = theme.phosphorBg
   bufferCtx.fillRect(0, 0, w, h)
 
-  drawCenterDivider(bufferCtx, w, h, COURT_LINE_GAP)
+  drawCenterDivider(bufferCtx, w, h, theme, COURT_LINE_GAP)
 
   const leftX = COURT_PAD_X
   const rightX = live.width - COURT_PAD_X - live.paddles.right.width
@@ -133,6 +137,7 @@ function drawServerFrame(
     live.paddles.left.height,
     'left',
     h,
+    theme,
     12
   )
   drawCrtPaddle(
@@ -143,23 +148,25 @@ function drawServerFrame(
     live.paddles.right.height,
     'right',
     h,
+    theme,
     12
   )
 
-  drawSquareBall(bufferCtx, live.ball.x, live.ball.y, live.ball.radius)
+  drawSquareBall(bufferCtx, live.ball.x, live.ball.y, live.ball.radius, theme)
 
   if (!paused) {
     stepParticles(particles)
   }
   drawParticles(bufferCtx, particles)
 
-  drawGoalFlash(bufferCtx, w, h, goalFlash, Date.now())
+  drawGoalFlash(bufferCtx, w, h, goalFlash, Date.now(), theme)
 
   drawSquareScore(
     bufferCtx,
     live.score.left,
     w * 0.28,
     COURT_SCORE_TOP,
+    theme,
     10,
     0,
     true
@@ -169,13 +176,14 @@ function drawServerFrame(
     live.score.right,
     w * 0.72,
     COURT_SCORE_TOP,
+    theme,
     10,
     0,
     true
   )
 
   if (live.status === 'waiting') {
-    bufferCtx.fillStyle = 'rgba(0,0,0,0.35)'
+    bufferCtx.fillStyle = theme.overlayWaiting
     bufferCtx.fillRect(0, 0, w, h)
   }
 
@@ -186,27 +194,27 @@ function drawServerFrame(
     now < countdownEndsAt
   ) {
     const sec = Math.max(1, Math.ceil((countdownEndsAt - now) / 1000))
-    bufferCtx.fillStyle = 'rgba(0, 0, 0, 0.45)'
+    bufferCtx.fillStyle = theme.overlayCountdown
     bufferCtx.fillRect(0, 0, w, h)
-    bufferCtx.fillStyle = '#a2d149'
+    bufferCtx.fillStyle = theme.countdownColor
     bufferCtx.font = '96px monospace'
     bufferCtx.textAlign = 'center'
     bufferCtx.fillText(String(sec), w / 2, h / 2)
-    bufferCtx.fillStyle = CRT_PHOSPHOR_INK
+    bufferCtx.fillStyle = theme.phosphorInk
     bufferCtx.font = '22px monospace'
     bufferCtx.fillText('Prépare-toi…', w / 2, h / 2 + 56)
   }
 
   if (paused) {
-    bufferCtx.fillStyle = 'rgba(0, 0, 0, 0.5)'
+    bufferCtx.fillStyle = theme.overlayPause
     bufferCtx.fillRect(0, 0, w, h)
-    bufferCtx.fillStyle = CRT_PHOSPHOR_INK
+    bufferCtx.fillStyle = theme.phosphorInk
     bufferCtx.font = '36px monospace'
     bufferCtx.textAlign = 'center'
     bufferCtx.fillText('PAUSE', w / 2, h / 2)
   }
 
-  blitCrtBarrel(ctx, buffer, w, h, CRT_BARREL_STRENGTH)
+  blitCrtBarrel(ctx, buffer, w, h, theme.barrelStrength, theme.phosphorBg)
 }
 
 
@@ -362,6 +370,7 @@ export default function PongGame({
         }
 
         if (frame) {
+          const theme = readGameThemeTokens(boardRef.current)
           drawServerFrame(
             ctx,
             canvas,
@@ -371,13 +380,15 @@ export default function PongGame({
             smoother.getCountdownEndsAt(),
             goalFlashRef.current,
             buffer,
-            bufferCtx
+            bufferCtx,
+            theme
           )
         }
       } else {
-        ctx.fillStyle = '#000'
+        const theme = readGameThemeTokens(boardRef.current)
+        ctx.fillStyle = theme.loadingBg
         ctx.fillRect(0, 0, canvas.width, canvas.height)
-        ctx.fillStyle = '#888'
+        ctx.fillStyle = theme.loadingInk
         ctx.font = '18px monospace'
         ctx.textAlign = 'center'
         ctx.fillText('Chargement du match…', canvas.width / 2, canvas.height / 2)
@@ -836,7 +847,10 @@ export default function PongGame({
             rightLabel={rightPlayerLabel}
           />
         </div>
-        <div ref={boardRef} className="pong-game__board">
+        <div
+          ref={boardRef}
+          className={`pong-game__board ${GAME_THEME_ORIGINAL_CLASS}`}
+        >
           <CrtFrame className="pong-game__crt">
             <canvas
               ref={canvasRef}

@@ -2,13 +2,7 @@
  * Éléments de terrain canvas style CRT (ligne centrale, halo, balle carrée).
  */
 
-import {
-  CRT_PHOSPHOR_BRIGHT,
-  CRT_PHOSPHOR_BRIGHT_HALO,
-} from '@/lib/court-layout'
-
-const HALO_COLOR = CRT_PHOSPHOR_BRIGHT_HALO
-const INK = CRT_PHOSPHOR_BRIGHT
+import type { GameThemeTokens } from '@/lib/game-theme/game-theme'
 
 /** Rectangle blanc avec halo phosphorescent fort. */
 export function drawHaloRect(
@@ -17,11 +11,12 @@ export function drawHaloRect(
   y: number,
   w: number,
   h: number,
+  theme: GameThemeTokens,
   blur = 16
 ) {
   ctx.save()
-  ctx.fillStyle = INK
-  ctx.shadowColor = HALO_COLOR
+  ctx.fillStyle = theme.phosphorBright
+  ctx.shadowColor = theme.phosphorBrightHalo
   // Halo large puis serré, puis cœur net.
   ctx.shadowBlur = blur * 1.6
   ctx.fillRect(x, y, w, h)
@@ -60,6 +55,7 @@ export function drawCrtPaddle(
   h: number,
   side: 'left' | 'right',
   canvasHeight: number,
+  theme: GameThemeTokens,
   blur = 18
 ) {
   const steps = Math.max(8, Math.ceil(h / 6))
@@ -81,7 +77,7 @@ export function drawCrtPaddle(
   }
 
   if (maxShift < 0.35) {
-    drawHaloRect(ctx, x, y, w, h, blur)
+    drawHaloRect(ctx, x, y, w, h, theme, blur)
     return
   }
 
@@ -99,8 +95,8 @@ export function drawCrtPaddle(
   }
 
   ctx.save()
-  ctx.fillStyle = INK
-  ctx.shadowColor = HALO_COLOR
+  ctx.fillStyle = theme.phosphorBright
+  ctx.shadowColor = theme.phosphorBrightHalo
   ctx.shadowBlur = blur * 1.6
   fillPath()
   ctx.shadowBlur = blur
@@ -117,6 +113,7 @@ export function drawCenterDivider(
   ctx: CanvasRenderingContext2D,
   width: number,
   height: number,
+  theme: GameThemeTokens,
   edgeGap = 64,
   dash = 6,
   gap = 8
@@ -128,9 +125,9 @@ export function drawCenterDivider(
     return
   }
   ctx.save()
-  ctx.shadowColor = HALO_COLOR
+  ctx.shadowColor = theme.phosphorBrightHalo
   ctx.shadowBlur = 12
-  ctx.fillStyle = INK
+  ctx.fillStyle = theme.phosphorBright
   for (let y = top; y + dash <= bottom; y += dash + gap) {
     ctx.fillRect(x, y, dash, dash)
   }
@@ -152,7 +149,8 @@ export function drawSquareBall(
   ctx: CanvasRenderingContext2D,
   cx: number,
   cy: number,
-  radius: number
+  radius: number,
+  theme: GameThemeTokens
 ) {
   const size = Math.max(4, Math.round(radius * 2))
   const last = ballTrail[0]
@@ -169,8 +167,8 @@ export function drawSquareBall(
     const s = Math.max(3, Math.round(size * (0.55 + (1 - i / ballTrail.length) * 0.35)))
     ctx.save()
     ctx.globalAlpha = alpha
-    ctx.fillStyle = INK
-    ctx.shadowColor = HALO_COLOR
+    ctx.fillStyle = theme.phosphorBright
+    ctx.shadowColor = theme.phosphorBrightHalo
     ctx.shadowBlur = 6
     ctx.fillRect(Math.round(t.x - s / 2), Math.round(t.y - s / 2), s, s)
     ctx.restore()
@@ -178,7 +176,7 @@ export function drawSquareBall(
 
   const x = Math.round(cx - size / 2)
   const y = Math.round(cy - size / 2)
-  drawHaloRect(ctx, x, y, size, size, 14)
+  drawHaloRect(ctx, x, y, size, size, theme, 14)
 }
 
 export function resetBallTrail() {
@@ -196,7 +194,8 @@ export function drawGoalFlash(
   width: number,
   height: number,
   flash: GoalFlash | null,
-  now: number
+  now: number,
+  theme: GameThemeTokens
 ) {
   if (!flash || now >= flash.until) {
     return
@@ -207,9 +206,9 @@ export function drawGoalFlash(
   const cy = height / 2
   ctx.save()
   ctx.globalAlpha = Math.min(1, life * 1.2)
-  ctx.shadowColor = HALO_COLOR
+  ctx.shadowColor = theme.phosphorBrightHalo
   ctx.shadowBlur = 14
-  ctx.fillStyle = INK
+  ctx.fillStyle = theme.phosphorBright
   ctx.fillRect(cx - size / 2, cy - size / 2, size, size)
   ctx.shadowBlur = 0
   ctx.fillRect(cx - size / 2, cy - size / 2, size, size)
