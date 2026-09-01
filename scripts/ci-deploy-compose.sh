@@ -14,6 +14,9 @@
 #
 # SSH : clé /basille/cicd/id_ed25519 (runner) ou SSH_PRIVATE_KEY_PROD (GitLab)
 # Staging : STAGING_SSH_HOST (défaut 172.17.0.1) · Prod : PROD_SSH_HOST
+#
+# Prod château : le registry FQDN est filtré Nginx ops (403) et le JWT auth
+# renvoie vers l’URL publique. Le runner tire l’image puis docker save|load SSH.
 set -euo pipefail
 
 DEPLOY_TARGET="${DEPLOY_TARGET:-}"
@@ -22,6 +25,7 @@ IMAGE="${IMAGE:-}"
 TAG="${TAG:-}"
 HOST_PORT="${HOST_PORT:-}"
 DEPLOY_SSH_USER="${DEPLOY_SSH_USER:-leonard}"
+KEYFILE=""
 
 if [[ -z "$DEPLOY_TARGET" || -z "$APP_NAME" || -z "$IMAGE" || -z "$TAG" || -z "$HOST_PORT" ]]; then
   echo "DEPLOY_TARGET APP_NAME IMAGE TAG HOST_PORT requis" >&2
@@ -74,13 +78,28 @@ resolve_ssh_key() {
   chmod 600 "$KEYFILE"
 }
 
+transfer_image_to_host() {
+  local ssh_host="$1"
+  echo "==> pull image sur le runner (${IMAGE}:${TAG}) ==="
+  echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  docker pull "${IMAGE}:${TAG}"
+  echo "==> transfert image → ${ssh_host} (docker save|load) ==="
+  docker save "${IMAGE}:${TAG}" | gzip -1 | \
+    ssh -i "$KEYFILE" -o BatchMode=yes -o IdentitiesOnly=yes \
+      "${DEPLOY_SSH_USER}@${ssh_host}" 'gunzip | docker load'
+}
+
 deploy_via_ssh() {
   local ssh_host="$1"
   local env_label="$2"
-  local registry_local="${3:-}"
+  local skip_pull="${3:-}"
 
   resolve_ssh_key
   ssh-keyscan -H "$ssh_host" 10.13.13.8 51.79.73.228 >>~/.ssh/known_hosts 2>/dev/null || true
+
+  if [[ -n "$skip_pull" ]]; then
+    transfer_image_to_host "$ssh_host"
+  fi
 
   REMOTE_TAR="/tmp/${APP_NAME}-deploy-$$.tar.gz"
   tar -czf "$REMOTE_TAR" "$COMPOSE_FILE"
@@ -89,8 +108,7 @@ deploy_via_ssh() {
   rm -f "$REMOTE_TAR"
 
   ssh -i "$KEYFILE" -o BatchMode=yes -o IdentitiesOnly=yes \
-    "${DEPLOY_SSH_USER}@${ssh_host}" \
-    "CI_REGISTRY='${CI_REGISTRY}' CI_REGISTRY_USER='${CI_REGISTRY_USER}' CI_REGISTRY_PASSWORD='${CI_REGISTRY_PASSWORD}' bash -s" <<REMOTE
+    "${DEPLOY_SSH_USER}@${ssh_host}" bash -s <<REMOTE
 set -euo pipefail
 mkdir -p "${ENV_DIR}/deploy" "${DATA_DIR}"
 tar -xzf /tmp/${APP_NAME}-compose.tgz -C "${ENV_DIR}/deploy" --strip-components=1
@@ -102,17 +120,7 @@ if [[ ! -f "${ENV_DIR}/.env" || ! -f "${ENV_DIR}/.env.postgres" ]]; then
   exit 1
 fi
 
-# Prod château : registry GitLab local (127.0.0.1:5050). FQDN public → 403 Nginx ops.
-REGISTRY_LOGIN="\${CI_REGISTRY}"
-DEPLOY_IMAGE="${IMAGE}"
-if [[ -n "${registry_local}" ]]; then
-  REGISTRY_LOGIN="127.0.0.1:5050"
-  DEPLOY_IMAGE="\${DEPLOY_IMAGE/registry.basillecorp.dev/127.0.0.1:5050}"
-fi
-export DEPLOY_IMAGE
-
-echo "\${CI_REGISTRY_PASSWORD}" | docker login -u "\${CI_REGISTRY_USER}" --password-stdin "\${REGISTRY_LOGIN}"
-
+export DEPLOY_IMAGE="${IMAGE}"
 export DEPLOY_TAG="${TAG}"
 export HOST_PORT="${HOST_PORT}"
 export DATA_DIR="${DATA_DIR}"
@@ -123,10 +131,14 @@ export ENV_DIR="${ENV_DIR}"
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME}"
 
 cd "${ENV_DIR}"
-# Anciens conteneurs manuels (autre compose / autre mapping ports) → conflit de nom
 docker compose -f deploy/docker-compose.yml down --remove-orphans 2>/dev/null || true
 docker rm -f "${APP_CONTAINER_NAME}" "${DB_CONTAINER_NAME}" 2>/dev/null || true
-docker compose -f deploy/docker-compose.yml pull app
+
+if [[ -z "${skip_pull}" ]]; then
+  echo "${CI_REGISTRY_PASSWORD}" | docker login -u "${CI_REGISTRY_USER}" --password-stdin "${CI_REGISTRY}"
+  docker compose -f deploy/docker-compose.yml pull app
+fi
+
 docker compose -f deploy/docker-compose.yml up -d --wait
 docker compose -f deploy/docker-compose.yml exec -T app \
   node node_modules/prisma/build/index.js migrate deploy
