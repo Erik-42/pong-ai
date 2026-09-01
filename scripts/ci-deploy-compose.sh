@@ -77,6 +77,7 @@ resolve_ssh_key() {
 deploy_via_ssh() {
   local ssh_host="$1"
   local env_label="$2"
+  local registry_local="${3:-}"
 
   resolve_ssh_key
   ssh-keyscan -H "$ssh_host" 10.13.13.8 51.79.73.228 >>~/.ssh/known_hosts 2>/dev/null || true
@@ -101,11 +102,10 @@ if [[ ! -f "${ENV_DIR}/.env" || ! -f "${ENV_DIR}/.env.postgres" ]]; then
   exit 1
 fi
 
-# Château : registry GitLab en local (127.0.0.1:5050). Le FQDN public passe par Nginx ops → 403.
+# Prod château : registry GitLab local (127.0.0.1:5050). FQDN public → 403 Nginx ops.
 REGISTRY_LOGIN="\${CI_REGISTRY}"
 DEPLOY_IMAGE="${IMAGE}"
-local_registry_code="$(curl -s --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:5050/v2/ || true)"
-if [[ "\${local_registry_code}" == "401" || "\${local_registry_code}" == "200" ]]; then
+if [[ -n "${registry_local}" ]]; then
   REGISTRY_LOGIN="127.0.0.1:5050"
   DEPLOY_IMAGE="\${DEPLOY_IMAGE/registry.basillecorp.dev/127.0.0.1:5050}"
 fi
@@ -144,4 +144,4 @@ if [[ "$DEPLOY_TARGET" == "staging" ]]; then
 fi
 
 echo "==> compose prod via SSH ${SSH_HOST} ==="
-deploy_via_ssh "$SSH_HOST" "le château (prod)"
+deploy_via_ssh "$SSH_HOST" "le château (prod)" "1"
