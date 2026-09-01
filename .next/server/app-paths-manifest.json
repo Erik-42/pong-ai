@@ -1,7 +1,16 @@
 {
   "/api/auth/[...nextauth]/route": "app/api/auth/[...nextauth]/route.js",
+  "/api/ai/stats/route": "app/api/ai/stats/route.js",
+  "/api/activity/route": "app/api/activity/route.js",
+  "/api/presence/route": "app/api/presence/route.js",
+  "/api/user/me/route": "app/api/user/me/route.js",
+  "/api/admin/users/route": "app/api/admin/users/route.js",
+  "/api/games/route": "app/api/games/route.js",
   "/api/games/[id]/route": "app/api/games/[id]/route.js",
+  "/favicon.ico/route": "app/favicon.ico/route.js",
   "/page": "app/page.js",
   "/play/page": "app/play/page.js",
-  "/settings/page": "app/settings/page.js"
+  "/login/page": "app/login/page.js",
+  "/settings/page": "app/settings/page.js",
+  "/admin/page": "app/admin/page.js"
 }

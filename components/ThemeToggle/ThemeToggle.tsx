@@ -50,7 +50,7 @@ export default function ThemeToggle() {
       aria-pressed={theme === 'light'}
       title="Changer de thème"
     >
-      {theme === 'classic' ? 'Thème clair' : 'Thème rétro'}
+      {theme === 'classic' ? 'Thème clair' : 'Thème sombre'}
     </button>
   )
 }
