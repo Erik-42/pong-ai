@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { getAIMove } from '@/lib/server/ai/registry'
 import type { AIMoveContext } from '@/lib/server/ai/registry'
 
@@ -13,6 +13,10 @@ function baseContext(overrides: Partial<AIMoveContext> = {}): AIMoveContext {
 }
 
 describe('getAIMove', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
   it('chaser descend si la balle est plus bas', () => {
     const dir = getAIMove(
       'chaser',
@@ -47,9 +51,13 @@ describe('getAIMove', () => {
   })
 
   it('random suit la balle (direction cohérente, pas un flip chaque tick)', () => {
+    // timeNoise() bucketise sur Date.now() (~220 ms) : avancer le temps entre
+    // chaque appel pour éviter le même mood sur toute la boucle (flaky en CI).
+    vi.useFakeTimers()
     let downVotes = 0
     let upVotes = 0
     for (let i = 0; i < 30; i += 1) {
+      vi.setSystemTime(i * 250)
       const d = getAIMove(
         'random',
         baseContext({
