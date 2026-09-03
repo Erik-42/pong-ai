@@ -14,6 +14,9 @@
 #
 # SSH : clé /basille/cicd/id_ed25519 (runner) ou SSH_PRIVATE_KEY_PROD (GitLab)
 # Staging : STAGING_SSH_HOST (défaut 172.17.0.1) · Prod : PROD_SSH_HOST
+#
+# Prod château : le registry FQDN est filtré Nginx ops (403) — le runner tire
+# l'image puis docker save|load via SSH (pas de docker pull sur le château).
 set -euo pipefail
 
 DEPLOY_TARGET="${DEPLOY_TARGET:-}"
@@ -74,12 +77,28 @@ resolve_ssh_key() {
   chmod 600 "$KEYFILE"
 }
 
+transfer_image_to_host() {
+  local ssh_host="$1"
+  echo "==> pull image sur le runner (${IMAGE}:${TAG}) ==="
+  echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+  docker pull "${IMAGE}:${TAG}"
+  echo "==> transfert image → ${ssh_host} (docker save|load) ==="
+  docker save "${IMAGE}:${TAG}" | gzip -1 | \
+    ssh -i "$KEYFILE" -o BatchMode=yes -o IdentitiesOnly=yes \
+      "${DEPLOY_SSH_USER}@${ssh_host}" 'gunzip | docker load'
+}
+
 deploy_via_ssh() {
   local ssh_host="$1"
   local env_label="$2"
+  local skip_pull="${3:-}"
 
   resolve_ssh_key
   ssh-keyscan -H "$ssh_host" 10.13.13.8 51.79.73.228 >>~/.ssh/known_hosts 2>/dev/null || true
+
+  if [[ -n "$skip_pull" ]]; then
+    transfer_image_to_host "$ssh_host"
+  fi
 
   REMOTE_TAR="/tmp/${APP_NAME}-deploy-$$.tar.gz"
   tar -czf "$REMOTE_TAR" "$COMPOSE_FILE"
@@ -101,8 +120,6 @@ if [[ ! -f "${ENV_DIR}/.env" || ! -f "${ENV_DIR}/.env.postgres" ]]; then
   exit 1
 fi
 
-echo "\${CI_REGISTRY_PASSWORD}" | docker login -u "\${CI_REGISTRY_USER}" --password-stdin "\${CI_REGISTRY}"
-
 export DEPLOY_IMAGE="${IMAGE}"
 export DEPLOY_TAG="${TAG}"
 export HOST_PORT="${HOST_PORT}"
@@ -114,10 +131,14 @@ export ENV_DIR="${ENV_DIR}"
 export COMPOSE_PROJECT_NAME="${COMPOSE_PROJECT_NAME}"
 
 cd "${ENV_DIR}"
-# Anciens conteneurs manuels (autre compose / autre mapping ports) → conflit de nom
 docker compose -f deploy/docker-compose.yml down --remove-orphans 2>/dev/null || true
 docker rm -f "${APP_CONTAINER_NAME}" "${DB_CONTAINER_NAME}" 2>/dev/null || true
-docker compose -f deploy/docker-compose.yml pull app
+
+if [[ -z "${skip_pull}" ]]; then
+  echo "\${CI_REGISTRY_PASSWORD}" | docker login -u "\${CI_REGISTRY_USER}" --password-stdin "\${CI_REGISTRY}"
+  docker compose -f deploy/docker-compose.yml pull app
+fi
+
 docker compose -f deploy/docker-compose.yml up -d --wait
 docker compose -f deploy/docker-compose.yml exec -T app \
   node node_modules/prisma/build/index.js migrate deploy
@@ -135,4 +156,4 @@ if [[ "$DEPLOY_TARGET" == "staging" ]]; then
 fi
 
 echo "==> compose prod via SSH ${SSH_HOST} ==="
-deploy_via_ssh "$SSH_HOST" "le château (prod)"
+deploy_via_ssh "$SSH_HOST" "le château (prod)" "1"
