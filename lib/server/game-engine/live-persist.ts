@@ -18,21 +18,37 @@ function asMatchState(value: unknown): MatchRuntimeState | null {
   return state
 }
 
-/** Persiste le snapshot live (best-effort). */
-export async function saveLiveMatch(match: MatchRuntimeState): Promise<void> {
+export function stateRev(match: MatchRuntimeState | null | undefined): number {
+  return typeof match?.rev === 'number' && Number.isFinite(match.rev)
+    ? match.rev
+    : 0
+}
+
+/**
+ * Persist avec compare-and-swap sur `rev`.
+ * Retourne false si un état plus récent est déjà en base (ne pas écraser).
+ */
+export async function saveLiveMatch(match: MatchRuntimeState): Promise<boolean> {
+  const nextRev = stateRev(match) + 1
+  match.rev = nextRev
+  match.updatedAt = Date.now()
+
   try {
-    await prisma.gameLiveState.upsert({
-      where: { gameId: match.id },
-      create: {
-        gameId: match.id,
-        state: match as unknown as Prisma.InputJsonValue,
-      },
-      update: {
-        state: match as unknown as Prisma.InputJsonValue,
-      },
-    })
+    const updated = await prisma.$executeRawUnsafe(
+      `INSERT INTO "GameLiveState" ("gameId", "state", "updatedAt")
+       VALUES ($1, $2::jsonb, NOW())
+       ON CONFLICT ("gameId") DO UPDATE SET
+         "state" = EXCLUDED."state",
+         "updatedAt" = NOW()
+       WHERE COALESCE(("GameLiveState"."state"->>'rev')::int, 0) < $3`,
+      match.id,
+      JSON.stringify(match),
+      nextRev
+    )
+    return Number(updated) > 0
   } catch {
     /* Neon / schéma absent : le chemin mémoire locale reste prioritaire. */
+    return false
   }
 }
 
@@ -47,38 +63,55 @@ export async function deleteLiveMatch(gameId: string): Promise<void> {
 }
 
 /**
- * Charge un match depuis Postgres et le réinjecte dans le store local.
- * Avance la physique selon le temps écoulé (indispensable en serverless).
+ * Charge l’état le plus récent (DB vs mémoire), le restaure, puis rattrape les ticks.
  */
 export async function hydrateLiveMatch(
   gameId: string
 ): Promise<MatchRuntimeState | null> {
-  const cached = matchStore.get(gameId)
-  if (cached) {
-    return cached
-  }
-
-  let row: { state: Prisma.JsonValue; updatedAt: Date } | null = null
+  let row: { state: Prisma.JsonValue } | null = null
   try {
-    row = await prisma.gameLiveState.findUnique({ where: { gameId } })
+    row = await prisma.gameLiveState.findUnique({
+      where: { gameId },
+      select: { state: true },
+    })
   } catch {
-    return null
+    return matchStore.get(gameId) ?? null
   }
-  if (!row) {
+
+  const dbState = asMatchState(row?.state)
+  const mem = matchStore.get(gameId)
+
+  let base: MatchRuntimeState | null = null
+  if (dbState && mem) {
+    if (stateRev(dbState) !== stateRev(mem)) {
+      base = stateRev(dbState) > stateRev(mem) ? dbState : mem
+    } else {
+      base = dbState.updatedAt >= mem.updatedAt ? dbState : mem
+    }
+  } else {
+    base = dbState ?? mem ?? null
+  }
+
+  if (!base) {
     return null
   }
 
-  const state = asMatchState(row.state)
-  if (!state) {
-    return null
+  const keepMem =
+    Boolean(mem) &&
+    (stateRev(mem) > stateRev(base) ||
+      (stateRev(mem) === stateRev(base) &&
+        (mem?.updatedAt ?? 0) >= base.updatedAt))
+
+  if (!keepMem) {
+    matchStore.restore(base)
   }
 
-  matchStore.restore(state)
-  catchUpTicks(gameId, row.updatedAt.getTime())
-  return matchStore.get(gameId) ?? state
+  const current = matchStore.get(gameId) ?? base
+  catchUpTicks(gameId, current.updatedAt)
+  return matchStore.get(gameId) ?? current
 }
 
-/** Rattrapage paresseux : N ticks pour combler le trou depuis la dernière persist. */
+/** Rattrapage paresseux : N ticks pour combler le trou depuis la dernière maj. */
 export function catchUpTicks(gameId: string, lastUpdatedAtMs: number): void {
   const elapsed = Date.now() - lastUpdatedAtMs
   if (elapsed < TICK_MS) {

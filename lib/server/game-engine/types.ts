@@ -69,6 +69,11 @@ export interface MatchRuntimeState {
   winner: PlayerSide | null
   startedAt: number
   updatedAt: number
+  /**
+   * Révision monotone (incrémentée à chaque persist).
+   * Empêche un snapshot stale d’écraser un état plus récent (Vercel multi-lambda).
+   */
+  rev?: number
   /** Dernier GET / polling client — pour purger les parties abandonnées. */
   lastSpectatorAt: number
   /** Horodatage avant lequel la balle ne bouge pas (compte à rebours). */

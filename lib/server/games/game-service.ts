@@ -26,7 +26,6 @@ import {
   markEphemeralMatch,
 } from '@/lib/server/admin/ephemeral-match'
 import {
-  catchUpTicks,
   deleteLiveMatch,
   hydrateLiveMatch,
   saveLiveMatch,
@@ -344,21 +343,18 @@ export async function getGameById(
     liveMatch: ReturnType<typeof matchStore.get>
   }>
 > {
-  // Mémoire locale, sinon snapshot Postgres (serverless / autre instance).
-  const fromMemory = Boolean(matchStore.get(gameId))
-  let liveMatch = matchStore.get(gameId) ?? (await hydrateLiveMatch(gameId))
+  // Toujours réconcilier DB ↔ mémoire (évite qu’un vieux snapshot écrase le score).
+  let liveMatch = await hydrateLiveMatch(gameId)
   if (liveMatch) {
-    // Sur Vercel le ticker setInterval se fige : rattraper aussi le chemin mémoire.
-    if (fromMemory) {
-      catchUpTicks(gameId, liveMatch.updatedAt)
-      liveMatch = matchStore.get(gameId) ?? liveMatch
-    }
     liveMatch.lastSpectatorAt = Date.now()
     armMatchCountdown(liveMatch)
     refreshCountdownRemaining(liveMatch)
     ensureMatchUsernames(liveMatch)
-    // Persiste après rattrapage pour que la prochaine lambda parte du même état.
-    await saveLiveMatch(liveMatch)
+    const saved = await saveLiveMatch(liveMatch)
+    if (!saved) {
+      // Une autre lambda a avancé : renvoyer son état, ne pas écraser.
+      liveMatch = (await hydrateLiveMatch(gameId)) ?? liveMatch
+    }
     return {
       ok: true,
       data: { game: null, liveMatch },
@@ -398,7 +394,7 @@ export async function updateGame(
 
   const ephemeral = isEphemeralMatch(gameId)
   let liveMatch: MatchRuntimeState | null | undefined =
-    matchStore.get(gameId) ?? (await hydrateLiveMatch(gameId))
+    await hydrateLiveMatch(gameId)
   const game = ephemeral
     ? null
     : await prisma.game.findUnique({ where: { id: gameId } })
@@ -484,24 +480,40 @@ export async function updateGame(
     if (!userId || !side) {
       return err(401, 'Connexion requise.')
     }
-    if (!liveMatch) {
-      return err(404, 'Match live introuvable.')
-    }
-    if (liveMatch[side].kind !== 'human') {
-      return err(403, 'Ce côté est contrôlé par une IA.')
-    }
-    if (liveMatch[side].userId !== userId) {
-      return err(403, 'Vous ne contrôlez pas ce côté.')
-    }
 
-    liveMatch = matchStore.applyInput(gameId, side as RuntimeSide, {
-      up: Boolean(parsed.data.up),
-      down: Boolean(parsed.data.down),
-      paddleY: parsed.data.paddleY,
-    })
-    if (liveMatch) {
-      // Obligatoire en serverless : la lambda suivante n’a pas la Map locale.
-      await saveLiveMatch(liveMatch)
+    // Retry : hydrate → apply → CAS save (évite reset score/balle par snapshot stale).
+    let applied: MatchRuntimeState | null = null
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const base = await hydrateLiveMatch(gameId)
+      if (!base) {
+        return err(404, 'Match live introuvable.')
+      }
+      if (base[side].kind !== 'human') {
+        return err(403, 'Ce côté est contrôlé par une IA.')
+      }
+      if (base[side].userId !== userId) {
+        return err(403, 'Vous ne contrôlez pas ce côté.')
+      }
+
+      applied = matchStore.applyInput(gameId, side as RuntimeSide, {
+        up: Boolean(parsed.data.up),
+        down: Boolean(parsed.data.down),
+        paddleY: parsed.data.paddleY,
+      })
+      if (!applied) {
+        return err(404, 'Match live introuvable.')
+      }
+      if (await saveLiveMatch(applied)) {
+        liveMatch = applied
+        break
+      }
+      applied = null
+    }
+    if (!applied) {
+      liveMatch = (await hydrateLiveMatch(gameId)) ?? liveMatch
+      if (!liveMatch) {
+        return err(404, 'Match live introuvable.')
+      }
     }
   }
 
