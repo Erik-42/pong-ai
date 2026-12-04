@@ -24,14 +24,23 @@ export function stateRev(match: MatchRuntimeState | null | undefined): number {
     : 0
 }
 
+export function stateSimTicks(
+  match: MatchRuntimeState | null | undefined
+): number {
+  return typeof match?.simTicks === 'number' && Number.isFinite(match.simTicks)
+    ? match.simTicks
+    : 0
+}
+
 /**
- * Persist avec compare-and-swap sur `rev`.
- * Retourne false si un état plus récent est déjà en base (ne pas écraser).
+ * Persist avec CAS : un état moins avancé (simTicks) ne peut pas écraser un plus avancé.
+ * À simTicks égal, `rev` départage (inputs raquette / prepReady).
  */
 export async function saveLiveMatch(match: MatchRuntimeState): Promise<boolean> {
   const nextRev = stateRev(match) + 1
   match.rev = nextRev
   match.updatedAt = Date.now()
+  const simTicks = stateSimTicks(match)
 
   try {
     const updated = await prisma.$executeRawUnsafe(
@@ -40,14 +49,19 @@ export async function saveLiveMatch(match: MatchRuntimeState): Promise<boolean> 
        ON CONFLICT ("gameId") DO UPDATE SET
          "state" = EXCLUDED."state",
          "updatedAt" = NOW()
-       WHERE COALESCE(("GameLiveState"."state"->>'rev')::int, 0) < $3`,
+       WHERE
+         COALESCE(("GameLiveState"."state"->>'simTicks')::int, 0) < $3
+         OR (
+           COALESCE(("GameLiveState"."state"->>'simTicks')::int, 0) = $3
+           AND COALESCE(("GameLiveState"."state"->>'rev')::int, 0) < $4
+         )`,
       match.id,
       JSON.stringify(match),
+      simTicks,
       nextRev
     )
     return Number(updated) > 0
   } catch {
-    /* Neon / schéma absent : le chemin mémoire locale reste prioritaire. */
     return false
   }
 }
@@ -62,8 +76,13 @@ export async function deleteLiveMatch(gameId: string): Promise<void> {
   }
 }
 
+function isServerlessRuntime() {
+  return process.env.VERCEL === '1' || process.env.MATCH_LIVE_DB === '1'
+}
+
 /**
- * Charge l’état le plus récent (DB vs mémoire), le restaure, puis rattrape les ticks.
+ * Charge l’état le plus avancé (DB vs mémoire), restaure, rattrape les ticks.
+ * Sur Vercel : la DB gagne toujours si elle a un simTicks >= mémoire.
  */
 export async function hydrateLiveMatch(
   gameId: string
@@ -80,10 +99,27 @@ export async function hydrateLiveMatch(
 
   const dbState = asMatchState(row?.state)
   const mem = matchStore.get(gameId)
+  const serverless = isServerlessRuntime()
 
   let base: MatchRuntimeState | null = null
   if (dbState && mem) {
-    if (stateRev(dbState) !== stateRev(mem)) {
+    const dbTicks = stateSimTicks(dbState)
+    const memTicks = stateSimTicks(mem)
+    if (serverless) {
+      // Serverless : préférer la DB sauf si la mémoire a strictement plus de ticks
+      // (catch-up local pas encore persisté).
+      if (memTicks > dbTicks) {
+        base = mem
+      } else if (dbTicks > memTicks) {
+        base = dbState
+      } else if (stateRev(dbState) >= stateRev(mem)) {
+        base = dbState
+      } else {
+        base = mem
+      }
+    } else if (dbTicks !== memTicks) {
+      base = dbTicks > memTicks ? dbState : mem
+    } else if (stateRev(dbState) !== stateRev(mem)) {
       base = stateRev(dbState) > stateRev(mem) ? dbState : mem
     } else {
       base = dbState.updatedAt >= mem.updatedAt ? dbState : mem
@@ -98,12 +134,15 @@ export async function hydrateLiveMatch(
 
   const keepMem =
     Boolean(mem) &&
-    (stateRev(mem) > stateRev(base) ||
-      (stateRev(mem) === stateRev(base) &&
-        (mem?.updatedAt ?? 0) >= base.updatedAt))
+    stateSimTicks(mem) >= stateSimTicks(base) &&
+    stateRev(mem) >= stateRev(base) &&
+    (mem?.updatedAt ?? 0) >= base.updatedAt &&
+    !serverless
 
-  if (!keepMem) {
-    matchStore.restore(base)
+  if (!keepMem && base !== mem) {
+    matchStore.restore(structuredClone(base))
+  } else if (!mem) {
+    matchStore.restore(structuredClone(base))
   }
 
   const current = matchStore.get(gameId) ?? base

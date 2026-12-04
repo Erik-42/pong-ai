@@ -74,6 +74,8 @@ export interface MatchRuntimeState {
    * Empêche un snapshot stale d’écraser un état plus récent (Vercel multi-lambda).
    */
   rev?: number
+  /** Nombre de ticks physiques simulés (CAS anti-recul de balle). */
+  simTicks?: number
   /** Dernier GET / polling client — pour purger les parties abandonnées. */
   lastSpectatorAt: number
   /** Horodatage avant lequel la balle ne bouge pas (compte à rebours). */

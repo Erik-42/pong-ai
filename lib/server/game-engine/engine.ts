@@ -139,6 +139,9 @@ export class GameEngine {
       return state
     }
 
+    // Uniquement quand la balle bouge — sert au CAS anti-recul (Vercel).
+    state.simTicks = (state.simTicks ?? 0) + 1
+
     const prevPaddleY: PaddleYSnapshot = {
       left: state.paddles.left.y,
       right: state.paddles.right.y,

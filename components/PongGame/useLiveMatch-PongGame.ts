@@ -65,8 +65,14 @@ export function useLiveMatch(gameId: string | null) {
 
     const commitMatch = (next: MatchRuntimeState) => {
       const prev = liveRef.current
+      // Ignorer un snapshot physiquement en retard (anti-recul balle Vercel).
+      const prevTicks = prev?.simTicks ?? 0
+      const nextTicks = next.simTicks ?? 0
+      if (prev && nextTicks < prevTicks) {
+        return
+      }
       // Ignorer un snapshot plus vieux.
-      if (prev && next.updatedAt < prev.updatedAt) {
+      if (prev && nextTicks === prevTicks && next.updatedAt < prev.updatedAt) {
         return
       }
       // Input-only : updatedAt avance sans bouger la balle — ne pas
