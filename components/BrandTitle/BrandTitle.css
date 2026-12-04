@@ -3,7 +3,7 @@
   --brand-title-glow: rgba(162, 209, 73, 0.4);
 
   margin: 0;
-  width: max-content;
+  width: 100%;
   max-width: 100%;
   font-family: var(--font-press-start), 'Press Start 2P', monospace;
   line-height: 1.55;
@@ -11,11 +11,13 @@
   text-transform: uppercase;
   color: var(--color-text-main);
   text-align: center;
-  white-space: nowrap;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .brand-title--hero {
-  font-size: clamp(2.45rem, 7vw + 2.2dvh, 5.75rem);
+  font-size: clamp(1.65rem, 5.2vw + 1.2dvh, 4.5rem);
 }
 
 .brand-title--menu {
