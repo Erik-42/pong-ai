@@ -59,6 +59,13 @@ model LeaderboardEntry {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+/// Snapshot runtime (serverless / multi-instances) — hors vérité métier hors match live.
+model GameLiveState {
+  gameId    String   @id
+  state     Json
+  updatedAt DateTime @updatedAt
+}
+
 enum GameMode {
   PLAYER_VS_PLAYER
   PLAYER_VS_AI

@@ -25,6 +25,12 @@ import {
   isEphemeralMatch,
   markEphemeralMatch,
 } from '@/lib/server/admin/ephemeral-match'
+import {
+  catchUpTicks,
+  deleteLiveMatch,
+  hydrateLiveMatch,
+  saveLiveMatch,
+} from '@/lib/server/game-engine/live-persist'
 
 const modeMap: Record<string, GameMode> = {
   'player-vs-player': GameMode.PLAYER_VS_PLAYER,
@@ -256,6 +262,7 @@ export async function createGame(
       leftUsername: leftUserId ? nameById.get(leftUserId) : undefined,
       rightUsername: rightUserId ? nameById.get(rightUserId) : undefined,
     })
+    await saveLiveMatch(liveMatch)
     const stubGame = {
       id,
       mode: modeMap[mode],
@@ -324,6 +331,7 @@ export async function createGame(
     leftUsername: leftUserId ? nameById.get(leftUserId) : undefined,
     rightUsername: rightUserId ? nameById.get(rightUserId) : undefined,
   })
+  await saveLiveMatch(liveMatch)
 
   return { ok: true, data: { game, liveMatch } }
 }
@@ -336,13 +344,21 @@ export async function getGameById(
     liveMatch: ReturnType<typeof matchStore.get>
   }>
 > {
-  // Chemin chaud (polling canvas) : store mémoire uniquement — pas de Prisma.
-  const liveMatch = matchStore.get(gameId)
+  // Mémoire locale, sinon snapshot Postgres (serverless / autre instance).
+  const fromMemory = Boolean(matchStore.get(gameId))
+  let liveMatch = matchStore.get(gameId) ?? (await hydrateLiveMatch(gameId))
   if (liveMatch) {
+    // Sur Vercel le ticker setInterval se fige : rattraper aussi le chemin mémoire.
+    if (fromMemory) {
+      catchUpTicks(gameId, liveMatch.updatedAt)
+      liveMatch = matchStore.get(gameId) ?? liveMatch
+    }
     liveMatch.lastSpectatorAt = Date.now()
     armMatchCountdown(liveMatch)
     refreshCountdownRemaining(liveMatch)
     ensureMatchUsernames(liveMatch)
+    // Persiste après rattrapage pour que la prochaine lambda parte du même état.
+    await saveLiveMatch(liveMatch)
     return {
       ok: true,
       data: { game: null, liveMatch },
@@ -381,7 +397,8 @@ export async function updateGame(
   }
 
   const ephemeral = isEphemeralMatch(gameId)
-  let liveMatch: MatchRuntimeState | null | undefined = matchStore.get(gameId)
+  let liveMatch: MatchRuntimeState | null | undefined =
+    matchStore.get(gameId) ?? (await hydrateLiveMatch(gameId))
   const game = ephemeral
     ? null
     : await prisma.game.findUnique({ where: { id: gameId } })
@@ -460,6 +477,7 @@ export async function updateGame(
         })
       }
     }
+    await saveLiveMatch(liveMatch)
   }
 
   if (action === 'input') {
@@ -481,6 +499,10 @@ export async function updateGame(
       down: Boolean(parsed.data.down),
       paddleY: parsed.data.paddleY,
     })
+    if (liveMatch) {
+      // Obligatoire en serverless : la lambda suivante n’a pas la Map locale.
+      await saveLiveMatch(liveMatch)
+    }
   }
 
   if (action === 'finish') {
@@ -500,6 +522,7 @@ export async function updateGame(
     }
 
     await persistFinishedMatch(liveMatch)
+    await deleteLiveMatch(gameId)
   }
 
   if (!liveMatch) {
@@ -554,6 +577,7 @@ export async function deleteGame(
   const ephemeral = isEphemeralMatch(gameId)
   matchStore.remove(gameId)
   clearEphemeralMatch(gameId)
+  await deleteLiveMatch(gameId)
   if (!ephemeral) {
     try {
       await prisma.game.delete({ where: { id: gameId } })

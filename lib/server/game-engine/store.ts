@@ -71,6 +71,12 @@ class MatchStore {
     return this.matches.get(id)
   }
 
+  /** Réinjecte un snapshot (hydratation Postgres / Redis). */
+  restore(match: MatchRuntimeState) {
+    this.matches.set(match.id, match)
+    return match
+  }
+
   join(id: string, side: PlayerSide, userId: string, username?: string) {
     const match = this.matches.get(id)
     if (!match || match.status === 'finished') {
